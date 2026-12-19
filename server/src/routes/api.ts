@@ -110,7 +110,18 @@ const aiEmbedBodySchema = z
   .object({
     imageBase64: z.string().min(16).max(1_500_000).optional(),
     mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
-    text: z.string().trim().max(1000).optional()
+    text: z.string().trim().max(1000).optional(),
+    model: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .regex(/^[a-zA-Z0-9._:/-]+$/)
+      .optional(),
+    baseUrl: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().trim().url().max(512).optional()
+    )
   })
   .refine((body) => Boolean(body.imageBase64 || body.text), {
     message: 'Provide imageBase64 or text to compute an embedding.'
@@ -1667,10 +1678,15 @@ router.get('/ai/status', (_request, response) => {
 });
 
 router.post('/ai/embed', aiEmbedRateLimiter, async (request, response) => {
-  const body = aiEmbedBodySchema.parse(request.body);
+  const parsedBody = aiEmbedBodySchema.safeParse(request.body);
+  if (!parsedBody.success) {
+    const message = parsedBody.error.issues.map((issue) => issue.message).join('; ') || 'Invalid embedding request.';
+    response.status(400).json({ message });
+    return;
+  }
 
   try {
-    const result = await embedWithGemini(body);
+    const result = await embedWithGemini(parsedBody.data);
     response.json(result);
   } catch (error) {
     const status =

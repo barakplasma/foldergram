@@ -35,7 +35,7 @@
       </div>
     </div>
 
-    <!-- Local Browser AI Options -->
+    <!-- Local Browser AI Options (ONNX Runtime / WebGPU / WASM) -->
     <div
       v-if="algorithmStore.settings.provider === 'local-browser'"
       class="grid gap-3.5 rounded-[0.9rem] border border-border bg-surface-alt/55 p-4"
@@ -58,6 +58,67 @@
           {{ selectedLocalModel.description }}
         </p>
       </div>
+
+      <div v-if="algorithmStore.settings.localModelId === 'custom-onnx'" class="grid gap-1.5">
+        <label class="text-[0.84rem] font-semibold text-text" for="algorithm-custom-local-model">
+          {{ t('algorithm.settings.local.customModelLabel') }}
+        </label>
+        <input
+          id="algorithm-custom-local-model"
+          v-model="customLocalModelDraft"
+          type="text"
+          class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
+          placeholder="onnx-community/embeddinggemma-2-ONNX"
+          @change="commitCustomLocalModel"
+        />
+      </div>
+
+      <div
+        v-if="algorithmStore.settings.localModelId !== 'browser-fast-visual'"
+        class="grid gap-3 sm:grid-cols-2"
+      >
+        <div class="grid gap-1.5">
+          <label class="text-[0.84rem] font-semibold text-text" for="algorithm-execution-provider">
+            {{ t('algorithm.settings.local.executionProviderLabel') }}
+          </label>
+          <select
+            id="algorithm-execution-provider"
+            class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
+            :value="algorithmStore.settings.localExecutionProvider"
+            @change="onExecutionProviderChange"
+          >
+            <option value="auto">{{ t('algorithm.settings.local.executionProviders.auto') }}</option>
+            <option value="webnn-npu">{{ t('algorithm.settings.local.executionProviders.webnnNpu') }}</option>
+            <option value="webnn-gpu">{{ t('algorithm.settings.local.executionProviders.webnnGpu') }}</option>
+            <option value="webnn-cpu">{{ t('algorithm.settings.local.executionProviders.webnnCpu') }}</option>
+            <option value="webgpu">{{ t('algorithm.settings.local.executionProviders.webgpu') }}</option>
+            <option value="wasm">{{ t('algorithm.settings.local.executionProviders.wasm') }}</option>
+          </select>
+        </div>
+
+        <div v-if="showWebNNPowerPreference" class="grid gap-1.5">
+          <label class="text-[0.84rem] font-semibold text-text" for="algorithm-webnn-power">
+            {{ t('algorithm.settings.local.powerPreferenceLabel') }}
+          </label>
+          <select
+            id="algorithm-webnn-power"
+            class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
+            :value="algorithmStore.settings.webnnPowerPreference"
+            @change="onWebNNPowerPreferenceChange"
+          >
+            <option value="default">{{ t('algorithm.settings.local.powerPreferences.default') }}</option>
+            <option value="high-performance">{{ t('algorithm.settings.local.powerPreferences.highPerformance') }}</option>
+            <option value="low-power">{{ t('algorithm.settings.local.powerPreferences.lowPower') }}</option>
+          </select>
+        </div>
+      </div>
+
+      <p
+        v-if="detectedHardwareSummary && algorithmStore.settings.localModelId !== 'browser-fast-visual'"
+        class="m-0 text-[0.78rem] text-muted"
+      >
+        {{ t('algorithm.settings.local.detectedHardware', { backends: detectedHardwareSummary }) }}
+      </p>
 
       <div class="flex flex-wrap items-center gap-3">
         <button
@@ -88,32 +149,72 @@
       </div>
     </div>
 
-    <!-- Built-in Gemini Embedding 2 (Server Proxy) -->
+    <!-- Gemini Embedding 2 (Hosted or Self-Hosted Base URL) -->
     <div
       v-else-if="algorithmStore.settings.provider === 'gemini-embedding-2'"
-      class="grid gap-3 rounded-[0.9rem] border border-border bg-surface-alt/55 p-4"
+      class="grid gap-3.5 rounded-[0.9rem] border border-border bg-surface-alt/55 p-4"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <strong class="text-[0.88rem] text-text">{{ algorithmStore.geminiModel }}</strong>
+        <strong class="text-[0.88rem] text-text">{{ geminiModelDraft || 'gemini-embedding-2' }}</strong>
         <span
           class="text-[0.76rem] font-semibold"
-          :class="algorithmStore.geminiConfigured ? 'text-accent-strong' : 'text-muted'"
+          :class="geminiBaseUrlDraft.trim() || algorithmStore.geminiConfigured ? 'text-accent-strong' : 'text-muted'"
         >
           {{
-            algorithmStore.geminiConfigured
-              ? t('algorithm.settings.gemini.configured')
-              : t('algorithm.settings.gemini.notConfigured')
+            geminiBaseUrlDraft.trim()
+              ? t('algorithm.settings.gemini.selfHostedReady')
+              : algorithmStore.geminiConfigured
+                ? t('algorithm.settings.gemini.configured')
+                : t('algorithm.settings.gemini.notConfigured')
           }}
         </span>
       </div>
-      <p class="m-0 text-[0.82rem] leading-[1.5] text-muted">
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-1.5">
+          <label class="text-[0.84rem] font-semibold text-text" for="algorithm-gemini-model">
+            {{ t('algorithm.settings.gemini.modelLabel') }}
+          </label>
+          <input
+            id="algorithm-gemini-model"
+            v-model="geminiModelDraft"
+            list="algorithm-gemini-model-presets"
+            type="text"
+            class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
+            placeholder="gemini-embedding-2"
+            @change="commitGeminiFields"
+          />
+          <datalist id="algorithm-gemini-model-presets">
+            <option v-for="preset in GEMINI_EMBEDDING_MODELS" :key="preset.id" :value="preset.id">
+              {{ preset.label }}
+            </option>
+          </datalist>
+        </div>
+
+        <div class="grid gap-1.5">
+          <label class="text-[0.84rem] font-semibold text-text" for="algorithm-gemini-base-url">
+            {{ t('algorithm.settings.gemini.baseUrlLabel') }}
+          </label>
+          <input
+            id="algorithm-gemini-base-url"
+            v-model="geminiBaseUrlDraft"
+            type="url"
+            class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
+            placeholder="https://my-embedding-host.local"
+            @change="commitGeminiFields"
+          />
+        </div>
+      </div>
+
+      <p class="m-0 text-[0.8rem] leading-[1.5] text-muted">
         {{ t('algorithm.settings.gemini.helper') }}
       </p>
+
       <div class="flex flex-wrap items-center gap-3">
         <button
           type="button"
           class="btn-ghost min-h-9 px-3.5 text-[0.83rem]"
-          :disabled="testingEndpoint || algorithmStore.geminiConfigured === false"
+          :disabled="testingEndpoint || (!geminiBaseUrlDraft.trim() && algorithmStore.geminiConfigured === false)"
           @click="handleTestEndpoint"
         >
           {{ testingEndpoint ? t('algorithm.settings.remote.testing') : t('algorithm.settings.remote.testButton') }}
@@ -157,7 +258,7 @@
             v-model="remoteModelDraft"
             type="text"
             class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
-            placeholder="embeddinggemma"
+            placeholder="gemini-embedding-2"
             @change="commitRemoteFields"
           />
         </div>
@@ -173,6 +274,7 @@
             @change="onRemoteFormatChange"
           >
             <option value="auto">{{ t('algorithm.settings.remote.formats.auto') }}</option>
+            <option value="gemini">{{ t('algorithm.settings.remote.formats.gemini') }}</option>
             <option value="ollama">{{ t('algorithm.settings.remote.formats.ollama') }}</option>
             <option value="openai">{{ t('algorithm.settings.remote.formats.openai') }}</option>
             <option value="custom">{{ t('algorithm.settings.remote.formats.custom') }}</option>
@@ -398,23 +500,50 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import {
+  GEMINI_EMBEDDING_MODELS,
   LOCAL_MODEL_OPTIONS,
+  type BrowserExecutionProvider,
   type EmbeddingProviderKind,
   type LocalEmbeddingModelId,
   type RemoteEndpointFormat,
-  type SignalWeights
+  type SignalWeights,
+  type WebNNPowerPreference
 } from '../ai/types';
 import { useAlgorithmStore } from '../stores/algorithm';
 
 const { t } = useI18n();
 const algorithmStore = useAlgorithmStore();
 
+const customLocalModelDraft = ref(algorithmStore.settings.customLocalModelId);
+const geminiModelDraft = ref(algorithmStore.settings.geminiModel);
+const geminiBaseUrlDraft = ref(algorithmStore.settings.geminiBaseUrl);
 const remoteEndpointUrlDraft = ref(algorithmStore.settings.remoteEndpointUrl);
 const remoteModelDraft = ref(algorithmStore.settings.remoteModel);
 const preloadingModel = ref(false);
 const testingEndpoint = ref(false);
 const endpointTestResult = ref<{ ok: boolean; message: string } | null>(null);
 const actionMessage = ref<string | null>(null);
+
+watch(
+  () => algorithmStore.settings.customLocalModelId,
+  (val) => {
+    customLocalModelDraft.value = val;
+  }
+);
+
+watch(
+  () => algorithmStore.settings.geminiModel,
+  (val) => {
+    geminiModelDraft.value = val;
+  }
+);
+
+watch(
+  () => algorithmStore.settings.geminiBaseUrl,
+  (val) => {
+    geminiBaseUrlDraft.value = val;
+  }
+);
 
 watch(
   () => algorithmStore.settings.remoteEndpointUrl,
@@ -452,6 +581,25 @@ const selectedLocalModel = computed(() =>
   LOCAL_MODEL_OPTIONS.find((option) => option.id === algorithmStore.settings.localModelId)
 );
 
+const showWebNNPowerPreference = computed(() => {
+  const ep = algorithmStore.settings.localExecutionProvider;
+  return ep === 'auto' || ep.startsWith('webnn');
+});
+
+const detectedHardwareSummary = computed(() => {
+  const caps = algorithmStore.browserCapabilities;
+  if (!caps) {
+    return '';
+  }
+  const available: string[] = [];
+  if (caps.webnnNpu) available.push('WebNN NPU');
+  if (caps.webnnGpu) available.push('WebNN GPU');
+  if (caps.webnnCpu) available.push('WebNN CPU');
+  if (caps.webgpu) available.push('WebGPU');
+  if (caps.wasm) available.push('WASM');
+  return available.join(' · ');
+});
+
 const signalCounts = computed(() => algorithmStore.tasteProfile.signalCounts);
 
 function selectProvider(provider: EmbeddingProviderKind) {
@@ -466,6 +614,33 @@ function onLocalModelChange(event: Event) {
   void algorithmStore.updateSettings({ localModelId: value });
 }
 
+function onExecutionProviderChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value as BrowserExecutionProvider;
+  actionMessage.value = null;
+  void algorithmStore.updateSettings({ localExecutionProvider: value });
+}
+
+function onWebNNPowerPreferenceChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value as WebNNPowerPreference;
+  actionMessage.value = null;
+  void algorithmStore.updateSettings({ webnnPowerPreference: value });
+}
+
+function commitCustomLocalModel() {
+  actionMessage.value = null;
+  void algorithmStore.updateSettings({
+    customLocalModelId: customLocalModelDraft.value.trim() || 'onnx-community/embeddinggemma-2-ONNX'
+  });
+}
+
+function commitGeminiFields() {
+  endpointTestResult.value = null;
+  void algorithmStore.updateSettings({
+    geminiModel: geminiModelDraft.value.trim() || 'gemini-embedding-2',
+    geminiBaseUrl: geminiBaseUrlDraft.value.trim()
+  });
+}
+
 function onRemoteFormatChange(event: Event) {
   const value = (event.target as HTMLSelectElement).value as RemoteEndpointFormat;
   void algorithmStore.updateSettings({ remoteFormat: value });
@@ -475,7 +650,7 @@ function commitRemoteFields() {
   endpointTestResult.value = null;
   void algorithmStore.updateSettings({
     remoteEndpointUrl: remoteEndpointUrlDraft.value.trim(),
-    remoteModel: remoteModelDraft.value.trim() || 'embeddinggemma'
+    remoteModel: remoteModelDraft.value.trim() || 'gemini-embedding-2'
   });
 }
 
@@ -500,6 +675,9 @@ function onWeightInput(key: keyof SignalWeights, event: Event) {
 }
 
 async function handlePreloadModel() {
+  if (algorithmStore.settings.localModelId === 'custom-onnx') {
+    commitCustomLocalModel();
+  }
   preloadingModel.value = true;
   actionMessage.value = null;
   try {
@@ -513,7 +691,11 @@ async function handlePreloadModel() {
 }
 
 async function handleTestEndpoint() {
-  commitRemoteFields();
+  if (algorithmStore.settings.provider === 'gemini-embedding-2') {
+    commitGeminiFields();
+  } else {
+    commitRemoteFields();
+  }
   testingEndpoint.value = true;
   endpointTestResult.value = null;
   try {

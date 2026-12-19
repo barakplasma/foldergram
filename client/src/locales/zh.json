@@ -1601,7 +1601,7 @@
         "options": {
           "local": {
             "label": "浏览器本地 AI",
-            "description": "完全在浏览器中通过 WebGPU/WASM 隐私运行，并缓存于 IndexedDB。"
+            "description": "完全在浏览器中通过 WebNN、WebGPU 或 WASM 隐私运行，并缓存于 IndexedDB。"
           },
           "gemini": {
             "label": "Gemini Embedding 2",
@@ -1614,7 +1614,24 @@
         }
       },
       "local": {
-        "modelLabel": "浏览器向量模型",
+        "modelLabel": "浏览器向量模型 (ONNX Runtime)",
+        "customModelLabel": "自定义 Hugging Face ONNX 模型 ID",
+        "executionProviderLabel": "硬件加速器 (ONNX Runtime EP)",
+        "executionProviders": {
+          "auto": "自动 (WebNN NPU/GPU → WebGPU → WASM)",
+          "webnnNpu": "WebNN · NPU",
+          "webnnGpu": "WebNN · GPU",
+          "webnnCpu": "WebNN · CPU",
+          "webgpu": "WebGPU",
+          "wasm": "WebAssembly (CPU)"
+        },
+        "powerPreferenceLabel": "WebNN 功耗偏好",
+        "powerPreferences": {
+          "default": "默认",
+          "highPerformance": "高性能",
+          "lowPower": "低功耗"
+        },
+        "detectedHardware": "检测到的浏览器后端：{backends}",
         "preloadModel": "下载 / 预加载模型",
         "loadingModel": "正在下载模型…",
         "modelReady": "已就绪 ({device})",
@@ -1622,20 +1639,24 @@
       },
       "gemini": {
         "configured": "服务端已就绪",
-        "notConfigured": "需在服务端配置 GEMINI_API_KEY",
-        "helper": "通过服务端 /api/ai/embed 代理调用 Gemini Embedding 2，生成的向量会缓存在你的浏览器本地。"
+        "selfHostedReady": "已设置自托管 Base URL",
+        "notConfigured": "请填写自托管 Base URL 或设置 GEMINI_API_KEY",
+        "modelLabel": "Gemini 向量模型",
+        "baseUrlLabel": "自定义自托管 Base URL（可选）",
+        "helper": "支持 gemini-embedding-2、gemini-embedding-2-preview 或 gemini-embedding-001。留空 Base URL 即使用官方接口，或填入你自托管的兼容 Base URL。"
       },
       "remote": {
-        "urlLabel": "向量端点 URL",
+        "urlLabel": "向量端点 / Base URL",
         "modelLabel": "模型名称",
         "formatLabel": "请求格式",
         "formats": {
           "auto": "自动检测",
+          "gemini": "Gemini API (:embedContent)",
           "ollama": "Ollama (/api/embed)",
           "openai": "OpenAI 兼容 (/v1/embeddings)",
           "custom": "自定义多模态 JSON"
         },
-        "helper": "直接指向你的向量服务器（例如运行 embeddinggemma 的 Ollama 或自定义多模态视觉接口）。远程服务器需要开启 CORS。",
+        "helper": "直接指向你的向量服务器（例如自托管 Gemini Embedding 2 代理、运行 embeddinggemma 的 Ollama 或 OpenAI 兼容接口）。远程服务器需要开启 CORS。",
         "testButton": "测试端点",
         "testing": "测试中…",
         "testFailed": "无法连接到向量端点。"

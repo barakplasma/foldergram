@@ -48,7 +48,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development')
 });
 
-const parsed = envSchema.parse(process.env);
+const sanitizedEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([, value]) => typeof value === 'string' && value.trim().length > 0)
+);
+
+const parsed = envSchema.parse(sanitizedEnv);
 const isProduction = parsed.NODE_ENV === 'production';
 const devClientPort = parsed.DEV_CLIENT_PORT ?? 3000;
 const serverPort = isProduction

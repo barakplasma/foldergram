@@ -5,6 +5,7 @@ import { fetchFeed } from '../api/gallery';
 import { requestJson } from '../api/http';
 import {
   computePostEmbedding,
+  detectBrowserExecutionCapabilities,
   preloadLocalModel,
   setModelProgressListener,
   testRemoteEmbeddingEndpoint
@@ -30,6 +31,7 @@ import {
   getProviderKey,
   LOCAL_MODEL_OPTIONS,
   type AlgorithmSettings,
+  type BrowserExecutionCapabilities,
   type ModelLoadProgress,
   type PostEngagement
 } from '../ai/types';
@@ -43,6 +45,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
   const settings = ref<AlgorithmSettings>(loadAlgorithmSettings());
   const initialized = ref(false);
   const modelProgress = ref<ModelLoadProgress>({ status: 'idle', progress: 0 });
+  const browserCapabilities = ref<BrowserExecutionCapabilities | null>(null);
   const geminiConfigured = ref<boolean | null>(null);
   const geminiModel = ref<string>('gemini-embedding-2');
 
@@ -81,18 +84,29 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
 
   const activeEngineLabel = computed(() => {
     if (settings.value.provider === 'gemini-embedding-2') {
-      return 'Gemini Embedding 2';
+      const model = settings.value.geminiModel.trim() || 'gemini-embedding-2';
+      return settings.value.geminiBaseUrl.trim() ? `${model} (Self-hosted)` : model;
     }
     if (settings.value.provider === 'custom-remote') {
       return settings.value.remoteModel.trim() || 'Remote AI';
+    }
+    if (settings.value.localModelId === 'onnx-community/embeddinggemma-2-ONNX') {
+      return 'Local · EmbeddingGemma 2 ONNX';
+    }
+    if (settings.value.localModelId === 'onnx-community/embeddinggemma-300m-ONNX') {
+      return 'Local · EmbeddingGemma 300M ONNX';
+    }
+    if (settings.value.localModelId === 'custom-onnx') {
+      const customName = settings.value.customLocalModelId.trim().split('/').at(-1);
+      return customName ? `Local · ${customName}` : 'Local · Custom ONNX';
     }
     const model = LOCAL_MODEL_OPTIONS.find((option) => option.id === settings.value.localModelId);
     if (!model) {
       return 'Local AI';
     }
-    if (model.id === 'Xenova/siglip-base-patch16-224') return 'Local · SigLIP';
-    if (model.id === 'Xenova/clip-vit-base-patch32') return 'Local · CLIP';
-    if (model.id === 'Xenova/dinov2-small') return 'Local · DINOv2';
+    if (model.id === 'Xenova/siglip-base-patch16-224') return 'Local · SigLIP ONNX';
+    if (model.id === 'Xenova/clip-vit-base-patch32') return 'Local · CLIP ONNX';
+    if (model.id === 'Xenova/dinov2-small') return 'Local · DINOv2 ONNX';
     return 'Local · Instant Visual';
   });
 
@@ -101,6 +115,10 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     void engagementsVersion.value;
     return buildTasteProfile(engagements, embeddings, settings.value.weights);
   });
+
+  async function refreshBrowserCapabilities() {
+    browserCapabilities.value = await detectBrowserExecutionCapabilities();
+  }
 
   async function refreshGeminiStatus() {
     try {
@@ -146,6 +164,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
 
       initialized.value = true;
       void refreshGeminiStatus();
+      void refreshBrowserCapabilities();
     })();
 
     try {
@@ -413,7 +432,11 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
       return;
     }
 
-    if (settings.value.provider === 'gemini-embedding-2' && geminiConfigured.value === false) {
+    if (
+      settings.value.provider === 'gemini-embedding-2' &&
+      geminiConfigured.value === false &&
+      !settings.value.geminiBaseUrl.trim()
+    ) {
       return;
     }
 
@@ -506,7 +529,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     }
     lastError.value = null;
     try {
-      await preloadLocalModel(settings.value.localModelId);
+      await preloadLocalModel(settings.value);
     } catch (error) {
       lastError.value = error instanceof Error ? error.message : 'Failed to download local AI model.';
       throw error;
@@ -578,6 +601,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     settings,
     initialized,
     modelProgress,
+    browserCapabilities,
     geminiConfigured,
     geminiModel,
     indexing,

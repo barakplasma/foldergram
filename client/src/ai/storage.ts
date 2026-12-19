@@ -72,15 +72,36 @@ export function loadAlgorithmSettings(): AlgorithmSettings {
         : DEFAULT_ALGORITHM_SETTINGS.provider;
 
     const localModelId =
+      parsed.localModelId === 'onnx-community/embeddinggemma-2-ONNX' ||
+      parsed.localModelId === 'onnx-community/embeddinggemma-300m-ONNX' ||
       parsed.localModelId === 'Xenova/siglip-base-patch16-224' ||
       parsed.localModelId === 'Xenova/clip-vit-base-patch32' ||
       parsed.localModelId === 'Xenova/dinov2-small' ||
-      parsed.localModelId === 'browser-fast-visual'
+      parsed.localModelId === 'browser-fast-visual' ||
+      parsed.localModelId === 'custom-onnx'
         ? parsed.localModelId
         : DEFAULT_ALGORITHM_SETTINGS.localModelId;
 
+    const localExecutionProvider =
+      parsed.localExecutionProvider === 'auto' ||
+      parsed.localExecutionProvider === 'webnn-npu' ||
+      parsed.localExecutionProvider === 'webnn-gpu' ||
+      parsed.localExecutionProvider === 'webnn-cpu' ||
+      parsed.localExecutionProvider === 'webgpu' ||
+      parsed.localExecutionProvider === 'wasm'
+        ? parsed.localExecutionProvider
+        : DEFAULT_ALGORITHM_SETTINGS.localExecutionProvider;
+
+    const webnnPowerPreference =
+      parsed.webnnPowerPreference === 'default' ||
+      parsed.webnnPowerPreference === 'high-performance' ||
+      parsed.webnnPowerPreference === 'low-power'
+        ? parsed.webnnPowerPreference
+        : DEFAULT_ALGORITHM_SETTINGS.webnnPowerPreference;
+
     const remoteFormat =
       parsed.remoteFormat === 'auto' ||
+      parsed.remoteFormat === 'gemini' ||
       parsed.remoteFormat === 'openai' ||
       parsed.remoteFormat === 'ollama' ||
       parsed.remoteFormat === 'custom'
@@ -99,6 +120,17 @@ export function loadAlgorithmSettings(): AlgorithmSettings {
     return {
       provider,
       localModelId,
+      customLocalModelId:
+        typeof parsed.customLocalModelId === 'string'
+          ? parsed.customLocalModelId
+          : DEFAULT_ALGORITHM_SETTINGS.customLocalModelId,
+      localExecutionProvider,
+      webnnPowerPreference,
+      geminiModel:
+        typeof parsed.geminiModel === 'string' && parsed.geminiModel.trim()
+          ? parsed.geminiModel.trim()
+          : DEFAULT_ALGORITHM_SETTINGS.geminiModel,
+      geminiBaseUrl: typeof parsed.geminiBaseUrl === 'string' ? parsed.geminiBaseUrl : '',
       remoteEndpointUrl: typeof parsed.remoteEndpointUrl === 'string' ? parsed.remoteEndpointUrl : '',
       remoteModel: typeof parsed.remoteModel === 'string' ? parsed.remoteModel : DEFAULT_ALGORITHM_SETTINGS.remoteModel,
       remoteFormat,

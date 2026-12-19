@@ -1,9 +1,13 @@
 import { requestJson } from '../api/http';
 import type { FeedItem } from '../types/api';
 import {
+  resolveActiveLocalModelId,
   type AlgorithmSettings,
-  type LocalEmbeddingModelId,
-  type ModelLoadProgress
+  type BrowserExecutionCapabilities,
+  type BrowserExecutionProvider,
+  type ModelLoadProgress,
+  type ResolvedBrowserDevice,
+  type WebNNPowerPreference
 } from './types';
 import {
   blobToResizedJpegBase64,
@@ -13,27 +17,35 @@ import {
   l2Normalize
 } from './visual-descriptor';
 
+type EmbeddingTask = 'multimodal-embedding-gemma2' | 'image-feature-extraction' | 'feature-extraction';
+
 interface WorkerProgressEvent {
   type: 'progress';
   modelId: string;
   status: 'loading' | 'ready';
   progress: number;
   file?: string;
-  device?: 'webgpu' | 'wasm';
+  device?: ResolvedBrowserDevice;
 }
 
 interface WorkerResultEvent {
   type: 'result';
   requestId: number;
   vector: Float32Array;
-  device?: 'webgpu' | 'wasm';
+  device?: ResolvedBrowserDevice;
 }
 
 interface WorkerPreloadedEvent {
   type: 'preloaded';
   requestId: number;
   modelId: string;
-  device?: 'webgpu' | 'wasm';
+  device?: ResolvedBrowserDevice;
+}
+
+interface WorkerCapabilitiesEvent {
+  type: 'capabilities';
+  requestId: number;
+  capabilities: BrowserExecutionCapabilities;
 }
 
 interface WorkerErrorEvent {
@@ -42,14 +54,19 @@ interface WorkerErrorEvent {
   error: string;
 }
 
-type WorkerEvent = WorkerProgressEvent | WorkerResultEvent | WorkerPreloadedEvent | WorkerErrorEvent;
+type WorkerEvent =
+  | WorkerProgressEvent
+  | WorkerResultEvent
+  | WorkerPreloadedEvent
+  | WorkerCapabilitiesEvent
+  | WorkerErrorEvent;
 
 let workerInstance: Worker | null = null;
 let nextRequestId = 1;
 const pendingWorkerRequests = new Map<
   number,
   {
-    resolve: (value: Float32Array | null) => void;
+    resolve: (value: Float32Array | BrowserExecutionCapabilities | null) => void;
     reject: (error: Error) => void;
   }
 >();
@@ -57,6 +74,29 @@ let progressListener: ((progress: ModelLoadProgress) => void) | null = null;
 
 export function setModelProgressListener(listener: ((progress: ModelLoadProgress) => void) | null): void {
   progressListener = listener;
+}
+
+export function resolveLocalModelTask(modelId: string): EmbeddingTask {
+  const lower = modelId.toLowerCase();
+  if (lower.includes('embeddinggemma-2') || lower.includes('embedding_gemma2')) {
+    return 'multimodal-embedding-gemma2';
+  }
+  if (lower.includes('siglip') || lower.includes('clip') || lower.includes('dino') || lower.includes('vit')) {
+    return 'image-feature-extraction';
+  }
+  return 'feature-extraction';
+}
+
+function fuseWeightedVectors(primary: Float32Array, secondary: Float32Array, primaryWeight = 0.72): Float32Array {
+  const secondaryWeight = 1 - primaryWeight;
+  const combined = new Float32Array(primary.length + secondary.length);
+  for (let i = 0; i < primary.length; i += 1) {
+    combined[i] = primary[i] * primaryWeight;
+  }
+  for (let i = 0; i < secondary.length; i += 1) {
+    combined[primary.length + i] = secondary[i] * secondaryWeight;
+  }
+  return l2Normalize(combined);
 }
 
 function getOrCreateWorker(): Worker {
@@ -89,6 +129,8 @@ function getOrCreateWorker(): Worker {
 
     if (data.type === 'result') {
       pending.resolve(data.vector);
+    } else if (data.type === 'capabilities') {
+      pending.resolve(data.capabilities);
     } else if (data.type === 'preloaded') {
       pending.resolve(null);
     } else if (data.type === 'error') {
@@ -115,12 +157,67 @@ function getOrCreateWorker(): Worker {
   return worker;
 }
 
-export async function preloadLocalModel(modelId: LocalEmbeddingModelId): Promise<void> {
-  if (modelId === 'browser-fast-visual') {
+export async function detectBrowserExecutionCapabilities(): Promise<BrowserExecutionCapabilities> {
+  if (typeof Worker === 'undefined') {
+    return {
+      webnn: false,
+      webnnNpu: false,
+      webnnGpu: false,
+      webnnCpu: false,
+      webgpu: false,
+      wasm: true
+    };
+  }
+
+  try {
+    const worker = getOrCreateWorker();
+    const requestId = nextRequestId++;
+    const result = await new Promise<BrowserExecutionCapabilities>((resolve, reject) => {
+      pendingWorkerRequests.set(requestId, {
+        resolve: (value) => {
+          if (value && typeof value === 'object' && 'wasm' in value) {
+            resolve(value as BrowserExecutionCapabilities);
+            return;
+          }
+          resolve({
+            webnn: false,
+            webnnNpu: false,
+            webnnGpu: false,
+            webnnCpu: false,
+            webgpu: false,
+            wasm: true
+          });
+        },
+        reject
+      });
+      worker.postMessage({ type: 'capabilities', requestId });
+    });
+    return result;
+  } catch {
+    return {
+      webnn: false,
+      webnnNpu: false,
+      webnnGpu: false,
+      webnnCpu: false,
+      webgpu: false,
+      wasm: true
+    };
+  }
+}
+
+export async function preloadLocalModel(
+  settings: Pick<
+    AlgorithmSettings,
+    'localModelId' | 'customLocalModelId' | 'localExecutionProvider' | 'webnnPowerPreference'
+  >
+): Promise<void> {
+  if (settings.localModelId === 'browser-fast-visual') {
     progressListener?.({ status: 'ready', progress: 100, device: 'canvas' });
     return;
   }
 
+  const modelId = resolveActiveLocalModelId(settings);
+  const task = resolveLocalModelTask(modelId);
   const worker = getOrCreateWorker();
   const requestId = nextRequestId++;
   await new Promise<void>((resolve, reject) => {
@@ -128,31 +225,59 @@ export async function preloadLocalModel(modelId: LocalEmbeddingModelId): Promise
       resolve: () => resolve(),
       reject
     });
-    worker.postMessage({ type: 'preload', requestId, modelId });
+    worker.postMessage({
+      type: 'preload',
+      requestId,
+      modelId,
+      task,
+      executionProvider: settings.localExecutionProvider,
+      powerPreference: settings.webnnPowerPreference
+    });
   });
 }
 
-async function embedWithBrowserWorker(modelId: LocalEmbeddingModelId, imageBlob: Blob): Promise<Float32Array> {
+async function embedWithBrowserWorker(
+  modelId: string,
+  task: EmbeddingTask,
+  executionProvider: BrowserExecutionProvider,
+  powerPreference: WebNNPowerPreference,
+  payload: { imageBlob?: Blob; text?: string }
+): Promise<Float32Array> {
   const worker = getOrCreateWorker();
   const requestId = nextRequestId++;
   return new Promise<Float32Array>((resolve, reject) => {
     pendingWorkerRequests.set(requestId, {
-      resolve: (vector) => {
-        if (!vector) {
+      resolve: (value) => {
+        if (!(value instanceof Float32Array)) {
           reject(new Error('Embedding worker returned empty vector.'));
           return;
         }
-        resolve(vector);
+        resolve(value);
       },
       reject
     });
-    worker.postMessage({ type: 'embed', requestId, modelId, imageBlob });
+    worker.postMessage({
+      type: 'embed',
+      requestId,
+      modelId,
+      task,
+      executionProvider,
+      powerPreference,
+      imageBlob: payload.imageBlob,
+      text: payload.text
+    });
   });
 }
 
-async function embedWithGeminiEndpoint(item: FeedItem, imageBlob: Blob): Promise<Float32Array> {
+async function embedWithGeminiEndpoint(
+  settings: AlgorithmSettings,
+  item: FeedItem,
+  imageBlob: Blob
+): Promise<Float32Array> {
   const imageBase64 = await blobToResizedJpegBase64(imageBlob, 256);
   const text = buildPostMetadataText(item);
+  const model = settings.geminiModel.trim() || 'gemini-embedding-2';
+  const baseUrl = settings.geminiBaseUrl.trim() || undefined;
 
   const payload = await requestJson<{ embedding: number[]; model: string; dims: number }>('/api/ai/embed', {
     method: 'POST',
@@ -160,12 +285,14 @@ async function embedWithGeminiEndpoint(item: FeedItem, imageBlob: Blob): Promise
     body: JSON.stringify({
       imageBase64,
       mimeType: 'image/jpeg',
-      text
+      text,
+      model,
+      baseUrl
     })
   });
 
   if (!Array.isArray(payload.embedding) || payload.embedding.length === 0) {
-    throw new Error('Gemini Embedding 2 returned an empty vector.');
+    throw new Error(`${model} returned an empty vector.`);
   }
 
   progressListener?.({ status: 'ready', progress: 100, device: 'remote' });
@@ -179,6 +306,14 @@ export function extractVectorFromRemotePayload(payload: unknown): number[] | nul
 
   const obj = payload as Record<string, unknown>;
 
+  // Gemini REST format: { embedding: { values: [...] } }
+  if (obj.embedding && typeof obj.embedding === 'object' && !Array.isArray(obj.embedding)) {
+    const values = (obj.embedding as Record<string, unknown>).values;
+    if (Array.isArray(values) && values.every((v) => typeof v === 'number')) {
+      return values as number[];
+    }
+  }
+
   if (Array.isArray(obj.embedding) && obj.embedding.every((v) => typeof v === 'number')) {
     return obj.embedding as number[];
   }
@@ -187,6 +322,12 @@ export function extractVectorFromRemotePayload(payload: unknown): number[] | nul
     const first = obj.embeddings[0];
     if (Array.isArray(first) && first.every((v) => typeof v === 'number')) {
       return first as number[];
+    }
+    if (first && typeof first === 'object') {
+      const values = (first as Record<string, unknown>).values;
+      if (Array.isArray(values) && values.every((v) => typeof v === 'number')) {
+        return values as number[];
+      }
     }
   }
 
@@ -204,23 +345,43 @@ export function extractVectorFromRemotePayload(payload: unknown): number[] | nul
   return null;
 }
 
+function resolveRemoteFormat(settings: AlgorithmSettings): Exclude<AlgorithmSettings['remoteFormat'], 'auto'> {
+  if (settings.remoteFormat !== 'auto') {
+    return settings.remoteFormat;
+  }
+
+  const urlLower = settings.remoteEndpointUrl.trim().toLowerCase();
+  if (urlLower.includes(':embedcontent') || urlLower.includes('/v1beta/models/')) {
+    return 'gemini';
+  }
+  if (urlLower.includes('/api/embed') || urlLower.includes('11434')) {
+    return 'ollama';
+  }
+  if (urlLower.includes('/v1/embeddings')) {
+    return 'openai';
+  }
+  return 'custom';
+}
+
 function buildCustomRemoteBody(
   settings: AlgorithmSettings,
   text: string,
   imageBase64?: string
 ): Record<string, unknown> {
-  const model = settings.remoteModel.trim() || 'embeddinggemma';
-  const format = settings.remoteFormat;
-  const urlLower = settings.remoteEndpointUrl.trim().toLowerCase();
+  const model = settings.remoteModel.trim() || 'gemini-embedding-2';
+  const resolvedFormat = resolveRemoteFormat(settings);
 
-  const resolvedFormat =
-    format !== 'auto'
-      ? format
-      : urlLower.includes('/api/embed') || urlLower.includes('11434')
-        ? 'ollama'
-        : urlLower.includes('/v1/embeddings')
-          ? 'openai'
-          : 'custom';
+  if (resolvedFormat === 'gemini') {
+    const parts: Array<{ inlineData: { mimeType: string; data: string } } | { text: string }> = [];
+    if (imageBase64) {
+      parts.push({ inlineData: { mimeType: 'image/jpeg', data: imageBase64 } });
+    }
+    parts.push({ text: text || 'photo' });
+    return {
+      model: model.startsWith('models/') ? model : `models/${model}`,
+      content: { parts }
+    };
+  }
 
   if (resolvedFormat === 'ollama') {
     return {
@@ -252,12 +413,22 @@ function buildCustomRemoteBody(
   };
 }
 
+function resolveCustomRemoteTargetUrl(settings: AlgorithmSettings): string {
+  const rawUrl = settings.remoteEndpointUrl.trim().replace(/\/+$/, '');
+  const resolvedFormat = resolveRemoteFormat(settings);
+  if (resolvedFormat === 'gemini' && !rawUrl.includes(':embedContent')) {
+    const model = settings.remoteModel.trim() || 'gemini-embedding-2';
+    return `${rawUrl}/v1beta/models/${encodeURIComponent(model)}:embedContent`;
+  }
+  return rawUrl;
+}
+
 async function embedWithCustomRemoteEndpoint(
   settings: AlgorithmSettings,
   item: FeedItem,
   imageBlob: Blob
 ): Promise<Float32Array> {
-  const endpointUrl = settings.remoteEndpointUrl.trim();
+  const endpointUrl = resolveCustomRemoteTargetUrl(settings);
   if (!endpointUrl) {
     throw new Error('Configure a remote embedding endpoint URL in Settings.');
   }
@@ -293,21 +464,27 @@ export async function testRemoteEmbeddingEndpoint(
   const start = performance.now();
 
   if (settings.provider === 'gemini-embedding-2') {
+    const model = settings.geminiModel.trim() || 'gemini-embedding-2';
+    const baseUrl = settings.geminiBaseUrl.trim() || undefined;
     const payload = await requestJson<{ embedding: number[]; model: string; dims: number }>('/api/ai/embed', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: 'Foldergram connection test photo' })
+      body: JSON.stringify({
+        text: 'Foldergram connection test photo',
+        model,
+        baseUrl
+      })
     });
     const latencyMs = Math.round(performance.now() - start);
     return {
       ok: true,
       dims: payload.dims ?? payload.embedding.length,
       latencyMs,
-      message: `Connected to ${payload.model} (${payload.dims ?? payload.embedding.length}-dim)`
+      message: `Connected to ${payload.model} (${payload.dims ?? payload.embedding.length}-dim in ${latencyMs} ms)`
     };
   }
 
-  const endpointUrl = settings.remoteEndpointUrl.trim();
+  const endpointUrl = resolveCustomRemoteTargetUrl(settings);
   if (!endpointUrl) {
     throw new Error('Enter a remote endpoint URL first.');
   }
@@ -345,14 +522,50 @@ export async function computePostEmbedding(item: FeedItem, settings: AlgorithmSe
     return computeFastVisualEmbedding(item);
   }
 
-  const imageBlob = await fetchImageBlob(item.thumbnailUrl);
-
   if (settings.provider === 'local-browser') {
-    return embedWithBrowserWorker(settings.localModelId, imageBlob);
+    const modelId = resolveActiveLocalModelId(settings);
+    const task = resolveLocalModelTask(modelId);
+
+    if (task === 'multimodal-embedding-gemma2') {
+      const imageBlob = await fetchImageBlob(item.thumbnailUrl);
+      const text = buildPostMetadataText(item);
+      return embedWithBrowserWorker(
+        modelId,
+        'multimodal-embedding-gemma2',
+        settings.localExecutionProvider,
+        settings.webnnPowerPreference,
+        { imageBlob, text }
+      );
+    }
+
+    if (task === 'feature-extraction') {
+      const [semanticVec, visualVec] = await Promise.all([
+        embedWithBrowserWorker(
+          modelId,
+          'feature-extraction',
+          settings.localExecutionProvider,
+          settings.webnnPowerPreference,
+          { text: buildPostMetadataText(item) }
+        ),
+        computeFastVisualEmbedding(item)
+      ]);
+      return fuseWeightedVectors(semanticVec, visualVec, 0.72);
+    }
+
+    const imageBlob = await fetchImageBlob(item.thumbnailUrl);
+    return embedWithBrowserWorker(
+      modelId,
+      'image-feature-extraction',
+      settings.localExecutionProvider,
+      settings.webnnPowerPreference,
+      { imageBlob }
+    );
   }
 
+  const imageBlob = await fetchImageBlob(item.thumbnailUrl);
+
   if (settings.provider === 'gemini-embedding-2') {
-    return embedWithGeminiEndpoint(item, imageBlob);
+    return embedWithGeminiEndpoint(settings, item, imageBlob);
   }
 
   return embedWithCustomRemoteEndpoint(settings, item, imageBlob);

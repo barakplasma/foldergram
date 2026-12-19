@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import express from 'express';
+import { ZodError } from 'zod';
 
 import { appConfig, repositoryRoot } from './config/env.js';
 import { requireApiAuthentication, requireMediaAuthentication } from './middleware/auth-protection.js';
@@ -56,6 +57,14 @@ export function createApp() {
 
     if (error instanceof Error && 'status' in error && error.status === 416) {
       response.status(416).end();
+      return;
+    }
+
+    if (error instanceof ZodError) {
+      const detail = error.issues
+        .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+        .join('; ');
+      response.status(400).json({ message: detail || 'Invalid request parameters.' });
       return;
     }
 

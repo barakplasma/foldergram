@@ -1601,7 +1601,7 @@
         "options": {
           "local": {
             "label": "Lokale Browser-KI",
-            "description": "Läuft privat im Browser mit WebGPU/WASM und IndexedDB-Cache."
+            "description": "Läuft privat im Browser mit WebNN, WebGPU oder WASM und IndexedDB-Cache."
           },
           "gemini": {
             "label": "Gemini Embedding 2",
@@ -1614,7 +1614,24 @@
         }
       },
       "local": {
-        "modelLabel": "Browser-Embedding-Modell",
+        "modelLabel": "Browser-Embedding-Modell (ONNX Runtime)",
+        "customModelLabel": "Eigene Hugging-Face-ONNX-Modell-ID",
+        "executionProviderLabel": "Hardware-Beschleuniger (ONNX Runtime EP)",
+        "executionProviders": {
+          "auto": "Auto (WebNN NPU/GPU → WebGPU → WASM)",
+          "webnnNpu": "WebNN · NPU",
+          "webnnGpu": "WebNN · GPU",
+          "webnnCpu": "WebNN · CPU",
+          "webgpu": "WebGPU",
+          "wasm": "WebAssembly (CPU)"
+        },
+        "powerPreferenceLabel": "WebNN-Energieprofil",
+        "powerPreferences": {
+          "default": "Standard",
+          "highPerformance": "Hohe Leistung",
+          "lowPower": "Energiesparen"
+        },
+        "detectedHardware": "Erkannte Browser-Backends: {backends}",
         "preloadModel": "Modell vorab laden",
         "loadingModel": "Modell wird geladen…",
         "modelReady": "Bereit ({device})",
@@ -1622,20 +1639,24 @@
       },
       "gemini": {
         "configured": "Server bereit",
-        "notConfigured": "GEMINI_API_KEY auf dem Server setzen",
-        "helper": "Nutzt den serverseitigen /api/ai/embed-Proxy mit Gemini Embedding 2. Vektoren werden lokal im Browser zwischengespeichert."
+        "selfHostedReady": "Eigene Basis-URL",
+        "notConfigured": "Basis-URL oder GEMINI_API_KEY setzen",
+        "modelLabel": "Gemini-Embedding-Modell",
+        "baseUrlLabel": "Eigene selbstgehostete Basis-URL (Optional)",
+        "helper": "Unterstützt gemini-embedding-2, gemini-embedding-2-preview oder gemini-embedding-001. Lass die Basis-URL für Googles gehostete API leer oder gib deine eigene selbstgehostete Basis-URL ein."
       },
       "remote": {
-        "urlLabel": "Embedding-Endpunkt-URL",
+        "urlLabel": "Embedding-Endpunkt / Basis-URL",
         "modelLabel": "Modellname",
         "formatLabel": "Anfrageformat",
         "formats": {
           "auto": "Automatisch erkennen",
+          "gemini": "Gemini-API (:embedContent)",
           "ollama": "Ollama (/api/embed)",
           "openai": "OpenAI-kompatibel (/v1/embeddings)",
           "custom": "Benutzerdefiniertes Multimodales JSON"
         },
-        "helper": "Verweist direkt auf deinen Embedding-Server (z. B. Ollama mit embeddinggemma oder einen eigenen Vision-Endpunkt). CORS muss aktiviert sein.",
+        "helper": "Verweist direkt auf deinen Embedding-Server (z. B. einen selbstgehosteten Gemini-Embedding-2-Proxy, Ollama mit embeddinggemma oder eine OpenAI-kompatible API). CORS muss aktiviert sein.",
         "testButton": "Endpunkt testen",
         "testing": "Teste…",
         "testFailed": "Embedding-Endpunkt ist nicht erreichbar."

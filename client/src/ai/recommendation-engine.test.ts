@@ -135,4 +135,16 @@ describe('recommendation engine', () => {
     expect(ranked[1].item.folderId).toBe(2);
     expect(ranked[2].item.folderId).toBe(1);
   });
+
+  it('routes onnx-community/embeddinggemma-2-ONNX to the native multimodal runner with auto WebNN/WebGPU/WASM EP', async () => {
+    const { resolveLocalModelTask } = await import('./embedding-client');
+    const { DEFAULT_ALGORITHM_SETTINGS } = await import('./types');
+
+    expect(DEFAULT_ALGORITHM_SETTINGS.localModelId).toBe('onnx-community/embeddinggemma-2-ONNX');
+    expect(DEFAULT_ALGORITHM_SETTINGS.localExecutionProvider).toBe('auto');
+    expect(DEFAULT_ALGORITHM_SETTINGS.webnnPowerPreference).toBe('default');
+    expect(resolveLocalModelTask('onnx-community/embeddinggemma-2-ONNX')).toBe('multimodal-embedding-gemma2');
+    expect(resolveLocalModelTask('Xenova/siglip-base-patch16-224')).toBe('image-feature-extraction');
+    expect(resolveLocalModelTask('onnx-community/embeddinggemma-300m-ONNX')).toBe('feature-extraction');
+  });
 });
