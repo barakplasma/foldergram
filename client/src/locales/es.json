@@ -392,6 +392,10 @@
           "rediscover": {
             "label": "Redescubrir",
             "description": "Recupera selecciones más antiguas."
+          },
+          "algorithm": {
+            "label": "Algoritmo",
+            "description": "Feed personalizado a partir de tus me gusta, guardados y tiempo de visualización."
           }
         }
       },
@@ -1575,5 +1579,90 @@
     "unlockFolderShare": "No se pudo desbloquear esta carpeta compartida.",
     "loadSharedPost": "No se pudo cargar esta publicación compartida.",
     "loadPost": "No se pudo cargar la publicación"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "{count} vectorizados",
+      "refresh": "Actualizar",
+      "pause": "Pausar",
+      "indexLibrary": "Indexar biblioteca",
+      "openSettings": "Ajustes de IA del algoritmo",
+      "loadingModel": "Descargando modelo de IA en el navegador…",
+      "indexingProgress": "Generando embeddings ({done} / {total})…",
+      "coldStartHint": "Da me gusta, guarda o dedica tiempo a ver fotos y vídeos para entrenar tu feed privado de recomendaciones.",
+      "signalSummary": "Aprendiendo de {likes} me gusta · {saves} guardados · {dwelled} publicaciones vistas"
+    },
+    "settings": {
+      "eyebrow": "Recomendaciones",
+      "title": "Algoritmo de recomendación IA",
+      "description": "Aprende de tus me gusta, guardados, tiempo de permanencia y reproducciones de vídeo para ordenar el feed Algoritmo usando embeddings de imagen.",
+      "provider": {
+        "title": "Motor de embeddings",
+        "options": {
+          "local": {
+            "label": "IA local en el navegador",
+            "description": "Se ejecuta de forma privada en tu navegador con WebGPU/WASM y caché IndexedDB."
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "Embeddings multimodales de imagen y descripción mediante el proxy del servidor."
+          },
+          "remote": {
+            "label": "Endpoint remoto personalizado",
+            "description": "Conéctate a Ollama, una API compatible con OpenAI o tu propio servidor de embeddings."
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "Modelo de embeddings del navegador",
+        "preloadModel": "Descargar / precargar modelo",
+        "loadingModel": "Descargando modelo…",
+        "modelReady": "Listo ({device})",
+        "preloadDone": "Modelo local descargado y guardado en la caché del navegador."
+      },
+      "gemini": {
+        "configured": "Servidor listo",
+        "notConfigured": "Configura GEMINI_API_KEY en el servidor",
+        "helper": "Usa el proxy del servidor /api/ai/embed con Gemini Embedding 2. Los vectores se guardan localmente en tu navegador."
+      },
+      "remote": {
+        "urlLabel": "URL del endpoint de embeddings",
+        "modelLabel": "Nombre del modelo",
+        "formatLabel": "Formato de solicitud",
+        "formats": {
+          "auto": "Detección automática",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "Compatible con OpenAI (/v1/embeddings)",
+          "custom": "JSON multimodal personalizado"
+        },
+        "helper": "Apunta directamente a tu servidor de embeddings (por ejemplo Ollama con embeddinggemma o un endpoint multimodal propio). El servidor remoto debe permitir CORS.",
+        "testButton": "Probar endpoint",
+        "testing": "Probando…",
+        "testFailed": "No se pudo conectar al endpoint de embeddings."
+      },
+      "tuning": {
+        "title": "Clasificación y pesos de señales",
+        "resetDefaults": "Restablecer valores",
+        "autoIndex": "Vectorizar publicaciones automáticamente en segundo plano en el modo Algoritmo",
+        "exploration": "Descubrimiento y exploración",
+        "likeWeight": "Peso de me gusta",
+        "saveWeight": "Peso de guardados",
+        "dwellWeight": "Peso del tiempo de permanencia",
+        "videoWeight": "Peso de visualización de vídeo"
+      },
+      "stats": {
+        "embedded": "Vectorizados",
+        "likes": "Me gusta",
+        "saves": "Guardados",
+        "dwelled": "Señales de permanencia"
+      },
+      "actions": {
+        "embedLibrary": "Vectorizar biblioteca ahora",
+        "clearEmbeddings": "Borrar caché de embeddings",
+        "clearEmbeddingsDone": "Se borró la caché de embeddings de este proveedor.",
+        "resetTaste": "Restablecer perfil de gustos",
+        "resetTasteDone": "Se restableció el perfil de gustos aprendido."
+      }
+    }
   }
 }

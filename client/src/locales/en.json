@@ -392,6 +392,10 @@
           "rediscover": {
             "label": "Rediscover",
             "description": "Bring older picks back."
+          },
+          "algorithm": {
+            "label": "Algorithm",
+            "description": "Personalized feed learned from your likes, saves, and watch time."
           }
         }
       },
@@ -1575,5 +1579,90 @@
     "unlockFolderShare": "Unable to unlock this folder share.",
     "loadSharedPost": "Unable to load this shared post.",
     "loadPost": "Unable to load post"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "{count} embedded",
+      "refresh": "Refresh",
+      "pause": "Pause",
+      "indexLibrary": "Index library",
+      "openSettings": "Algorithm AI settings",
+      "loadingModel": "Downloading browser AI model…",
+      "indexingProgress": "Embedding photos ({done} / {total})…",
+      "coldStartHint": "Like, save, or spend time viewing photos and videos to train your private recommendation feed.",
+      "signalSummary": "Learning from {likes} likes · {saves} saves · {dwelled} viewed posts"
+    },
+    "settings": {
+      "eyebrow": "Recommendations",
+      "title": "AI Recommendation Algorithm",
+      "description": "Learns from your likes, saves, dwell time, and video watches to rank your Algorithm feed using image embeddings.",
+      "provider": {
+        "title": "Embedding Engine",
+        "options": {
+          "local": {
+            "label": "In-Browser Local AI",
+            "description": "Runs privately inside your browser with WebGPU/WASM and IndexedDB caching."
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "Multimodal image and caption embeddings via the server proxy."
+          },
+          "remote": {
+            "label": "Custom Remote Endpoint",
+            "description": "Connect to Ollama, OpenAI-compatible, or your own self-hosted embedding API."
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "Browser Embedding Model",
+        "preloadModel": "Download / preload model",
+        "loadingModel": "Downloading model…",
+        "modelReady": "Ready ({device})",
+        "preloadDone": "Local model downloaded and cached in your browser."
+      },
+      "gemini": {
+        "configured": "Server ready",
+        "notConfigured": "Set GEMINI_API_KEY on server",
+        "helper": "Uses the server-side /api/ai/embed proxy with Gemini Embedding 2. Vectors are cached locally in your browser."
+      },
+      "remote": {
+        "urlLabel": "Embedding Endpoint URL",
+        "modelLabel": "Model Name",
+        "formatLabel": "Request Format",
+        "formats": {
+          "auto": "Auto-detect",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "OpenAI-compatible (/v1/embeddings)",
+          "custom": "Custom Multimodal JSON"
+        },
+        "helper": "Points directly to your embedding server (for example Ollama with embeddinggemma or a custom multimodal vision endpoint). CORS must be enabled on the remote server.",
+        "testButton": "Test endpoint",
+        "testing": "Testing…",
+        "testFailed": "Unable to reach embedding endpoint."
+      },
+      "tuning": {
+        "title": "Ranking & Signal Weights",
+        "resetDefaults": "Reset defaults",
+        "autoIndex": "Automatically embed posts in the background when browsing Algorithm mode",
+        "exploration": "Discovery & exploration",
+        "likeWeight": "Likes weight",
+        "saveWeight": "Saves weight",
+        "dwellWeight": "Dwell time weight",
+        "videoWeight": "Video watch weight"
+      },
+      "stats": {
+        "embedded": "Embedded",
+        "likes": "Likes",
+        "saves": "Saves",
+        "dwelled": "Dwell signals"
+      },
+      "actions": {
+        "embedLibrary": "Embed library now",
+        "clearEmbeddings": "Clear cached embeddings",
+        "clearEmbeddingsDone": "Cached embeddings cleared for this provider.",
+        "resetTaste": "Reset taste profile",
+        "resetTasteDone": "Learned taste profile reset."
+      }
+    }
   }
 }

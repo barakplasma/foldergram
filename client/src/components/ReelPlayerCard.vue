@@ -133,6 +133,7 @@ import type { PlayerSrc } from 'vidstack';
 import type { MediaPlayerElement } from 'vidstack/elements';
 
 import { useNativeVideoMuteSync } from '../composables/useNativeVideoMuteSync';
+import { useAlgorithmStore } from '../stores/algorithm';
 import { useAppStore } from '../stores/app';
 import type { FeedItem, FolderSummary } from '../types/api';
 import { formatFolderTitle } from '../utils/folder-titles';
@@ -465,14 +466,63 @@ watch(
   }
 );
 
+const algorithmStore = useAlgorithmStore();
+let reelWatchStartedAt: number | null = null;
+
+function startReelWatchTimer() {
+  if (props.active && reelWatchStartedAt === null && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+    reelWatchStartedAt = Date.now();
+  }
+}
+
+function flushReelWatchTimer(targetItem: FeedItem = props.item) {
+  if (reelWatchStartedAt === null) {
+    return;
+  }
+  const elapsedMs = Date.now() - reelWatchStartedAt;
+  reelWatchStartedAt = null;
+  if (elapsedMs < 400) {
+    return;
+  }
+  const duration = targetItem.durationMs && targetItem.durationMs > 0 ? targetItem.durationMs : 10_000;
+  const estimatedLoops = elapsedMs > duration * 1.15 ? Math.floor(elapsedMs / duration) : 0;
+  algorithmStore.recordVideoWatch(targetItem, elapsedMs, targetItem.durationMs, estimatedLoops);
+}
+
+function handleReelVisibilityChange() {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  if (document.visibilityState === 'hidden') {
+    flushReelWatchTimer();
+  } else if (props.active) {
+    startReelWatchTimer();
+  }
+}
+
+watch(
+  () => props.active,
+  (isActive) => {
+    if (isActive) {
+      startReelWatchTimer();
+    } else {
+      flushReelWatchTimer();
+    }
+  }
+);
+
 onMounted(() => {
+  document.addEventListener('visibilitychange', handleReelVisibilityChange);
   void syncPlayback();
   if (props.active) {
+    startReelWatchTimer();
     scheduleAutoplayRetry();
   }
 });
 
 onBeforeUnmount(() => {
+  flushReelWatchTimer();
+  document.removeEventListener('visibilitychange', handleReelVisibilityChange);
   clearAutoplayRetry();
   removePlayerEventListeners?.();
   removePlayerEventListeners = null;

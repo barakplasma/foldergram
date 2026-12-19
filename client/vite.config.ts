@@ -49,8 +49,8 @@ async function resolveDevClientPort(basePort: number, host: string): Promise<num
 
 export default defineConfig(async ({ command, mode }) => {
   const env = loadEnv(mode, repositoryRoot, '');
-  const devServerPort = Number.parseInt(env.DEV_SERVER_PORT ?? '4140', 10);
-  const devClientPort = Number.parseInt(env.DEV_CLIENT_PORT ?? '4141', 10);
+  const devServerPort = Number.parseInt(env.DEV_SERVER_PORT ?? '3000', 10);
+  const devClientPort = Number.parseInt(env.DEV_CLIENT_PORT ?? '3000', 10);
   const devHost = '0.0.0.0';
   const isVitest = process.env.VITEST === 'true';
   const resolvedDevClientPort = command === 'serve' && !isVitest ? await resolveDevClientPort(devClientPort, devHost) : devClientPort;
@@ -84,6 +84,7 @@ export default defineConfig(async ({ command, mode }) => {
     server: {
       host: devHost,
       port: resolvedDevClientPort,
+      allowedHosts: true as const,
       proxy: {
         '/api': `http://localhost:${devServerPort}`,
         '/thumbnails': `http://localhost:${devServerPort}`,

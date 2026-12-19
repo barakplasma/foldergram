@@ -21,6 +21,7 @@ import type {
   ImageCollectionsPayload
 } from '../types/api';
 import { updateCaptionInItems } from '../utils/caption';
+import { useAlgorithmStore } from './algorithm';
 import { useAuthStore } from './auth';
 
 type CollectionsMode = 'shared' | 'local';
@@ -429,6 +430,7 @@ export const useCollectionsStore = defineStore('collections', {
         }
 
         await this.refreshAfterMembershipChange(item.id);
+        useAlgorithmStore().recordSave(item, !wasSaved);
       } catch (error) {
         this.setSavedState(item.id, wasSaved);
         this.error = error instanceof Error ? error.message : i18n.global.t('errors.updateSavedPost');
@@ -585,6 +587,9 @@ export const useCollectionsStore = defineStore('collections', {
         }
 
         await this.refreshAfterMembershipChange(item.id);
+        if (shouldAdd) {
+          useAlgorithmStore().recordSave(item, true);
+        }
       } catch (error) {
         const mutationError = error instanceof Error ? error : new Error(i18n.global.t('collections.detail.edit.updateError'));
         this.error = mutationError.message;

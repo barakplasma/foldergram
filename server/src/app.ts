@@ -22,8 +22,9 @@ export function applyApiNoStoreHeaders(response: Pick<express.Response, 'setHead
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
-  app.use(express.json());
+  app.use(express.json({ limit: '2mb' }));
 
   if (appConfig.derivativeMode === 'lazy') {
     app.use('/thumbnails', requireMediaAuthentication, lazyThumbnailsRouter);
@@ -39,14 +40,12 @@ export function createApp() {
   });
   app.use('/api', blockPublicDemoMutations, requireTrustedMutationRequest, requireApiAuthentication, sourcesRouter, apiRouter);
 
-  if (appConfig.nodeEnv === 'production') {
-    const clientDist = path.join(repositoryRoot, 'client', 'dist');
-    if (fs.existsSync(clientDist)) {
-      app.use(express.static(clientDist));
-      app.get(/^(?!\/api|\/thumbnails|\/previews).*/, (_request, response) => {
-        response.sendFile(path.join(clientDist, 'index.html'));
-      });
-    }
+  const clientDist = path.join(repositoryRoot, 'client', 'dist');
+  if (fs.existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+    app.get(/^(?!\/api|\/thumbnails|\/previews).*/, (_request, response) => {
+      response.sendFile(path.join(clientDist, 'index.html'));
+    });
   }
 
   app.use((error: unknown, _request: express.Request, response: express.Response, next: express.NextFunction) => {

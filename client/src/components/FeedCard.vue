@@ -456,6 +456,7 @@ import type { MediaPlayerElement } from 'vidstack/elements';
 import { deleteImage, trashImage } from '../api/gallery';
 import { useImageCaptionEditor } from '../composables/useImageCaptionEditor';
 import { useNativeVideoMuteSync } from '../composables/useNativeVideoMuteSync';
+import { useAlgorithmStore } from '../stores/algorithm';
 import { useAppStore } from '../stores/app';
 import { useAuthStore } from '../stores/auth';
 import { useFeedStore } from '../stores/feed';
@@ -1233,8 +1234,88 @@ watch(
   }
 );
 
+const algorithmStore = useAlgorithmStore();
+let dwellObserver: IntersectionObserver | null = null;
+let dwellStartedAt: number | null = null;
+let dwellVisible = false;
+
+function startDwellTimer() {
+  if (dwellStartedAt === null && dwellVisible && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+    dwellStartedAt = Date.now();
+  }
+}
+
+function flushDwellTimer(targetItem: FeedItem = props.item) {
+  if (dwellStartedAt === null) {
+    return;
+  }
+  const elapsedMs = Date.now() - dwellStartedAt;
+  dwellStartedAt = null;
+  if (elapsedMs < 250) {
+    return;
+  }
+
+  if (targetItem.mediaType === 'video') {
+    const duration = targetItem.durationMs && targetItem.durationMs > 0 ? targetItem.durationMs : 10_000;
+    const estimatedLoops = elapsedMs > duration * 1.15 ? Math.floor(elapsedMs / duration) : 0;
+    algorithmStore.recordVideoWatch(targetItem, elapsedMs, targetItem.durationMs, estimatedLoops);
+  } else {
+    algorithmStore.recordDwell(targetItem, elapsedMs);
+  }
+}
+
+function handleDocumentVisibilityChange() {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  if (document.visibilityState === 'hidden') {
+    flushDwellTimer();
+  } else if (dwellVisible) {
+    startDwellTimer();
+  }
+}
+
+watch(carouselIndex, (nextIndex, prevIndex) => {
+  if (isCarousel.value && nextIndex !== prevIndex) {
+    algorithmStore.recordCarouselSwipe(props.item);
+  }
+});
+
+watch(
+  () => props.item,
+  (_nextItem, previousItem) => {
+    if (previousItem) {
+      flushDwellTimer(previousItem);
+    }
+    if (dwellVisible) {
+      startDwellTimer();
+    }
+  }
+);
+
 onMounted(() => {
   window.addEventListener('resize', updateViewportHeight);
+  document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
+
+  if (typeof IntersectionObserver !== 'undefined' && feedCardElement.value) {
+    dwellObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const isNowVisible = entry.isIntersecting && entry.intersectionRatio >= 0.55;
+        if (isNowVisible && !dwellVisible) {
+          dwellVisible = true;
+          startDwellTimer();
+        } else if (!isNowVisible && dwellVisible) {
+          dwellVisible = false;
+          flushDwellTimer();
+        }
+      },
+      { threshold: [0, 0.55] }
+    );
+    dwellObserver.observe(feedCardElement.value);
+  }
+
   if (!isHomeVideoFullscreen.value) {
     startHomeVideoObserver();
   }
@@ -1242,6 +1323,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  flushDwellTimer();
+  dwellObserver?.disconnect();
+  dwellObserver = null;
+  document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
   window.removeEventListener('resize', updateViewportHeight);
   mediaFrameResizeObserver?.disconnect();
   mediaFrameResizeObserver = null;

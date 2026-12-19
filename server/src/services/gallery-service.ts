@@ -89,7 +89,7 @@ import { permanentDeletionService } from './permanent-deletion-service.js';
 import { scannerService } from './scanner-service.js';
 import { storageService } from './storage-service.js';
 
-type FeedMode = 'recent' | 'rediscover' | 'random';
+type FeedMode = 'recent' | 'rediscover' | 'random' | 'algorithm';
 type SupportedLocale = 'en' | 'es' | 'zh' | 'de';
 
 interface FeedCapsuleDefinition {
@@ -205,7 +205,7 @@ function buildViewerSafeStorageReason(libraryAvailable: boolean): string | null 
 }
 
 function parseFeedMode(value: string | null): FeedMode {
-  return value === 'recent' || value === 'rediscover' || value === 'random' ? value : 'random';
+  return value === 'recent' || value === 'rediscover' || value === 'random' || value === 'algorithm' ? value : 'random';
 }
 
 function getDefaultHomeFeedMode(): FeedMode {
@@ -1458,7 +1458,7 @@ export const galleryService = {
       };
     }
 
-    if (mode === 'random') {
+    if (mode === 'random' || mode === 'algorithm') {
       const total = imageRepository.countFeed();
       const seed = Number.isFinite(randomSeed)
         ? Number(randomSeed)

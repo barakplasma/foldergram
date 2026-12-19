@@ -392,6 +392,10 @@
           "rediscover": {
             "label": "重新发现",
             "description": "让较早的精选内容再次出现。"
+          },
+          "algorithm": {
+            "label": "智能推荐",
+            "description": "根据你的点赞、收藏和停留观看时长进行个性化推荐。"
           }
         }
       },
@@ -1575,5 +1579,90 @@
     "unlockFolderShare": "无法解锁此文件夹共享。",
     "loadSharedPost": "无法加载此共享帖子。",
     "loadPost": "无法加载帖子"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "已向量化 {count} 项",
+      "refresh": "刷新推荐",
+      "pause": "暂停",
+      "indexLibrary": "索引图库",
+      "openSettings": "推荐算法 AI 设置",
+      "loadingModel": "正在下载浏览器 AI 模型…",
+      "indexingProgress": "正在提取图像向量 ({done} / {total})…",
+      "coldStartHint": "点赞、收藏或停留浏览照片与视频，即可训练你的私密个性化推荐流。",
+      "signalSummary": "正在学习：{likes} 次点赞 · {saves} 次收藏 · {dwelled} 次深度浏览"
+    },
+    "settings": {
+      "eyebrow": "个性化推荐",
+      "title": "AI 推荐算法",
+      "description": "通过分析你的点赞、收藏、停留时长与视频观看情况，结合图像向量在本地排序你的推荐信息流。",
+      "provider": {
+        "title": "向量引擎",
+        "options": {
+          "local": {
+            "label": "浏览器本地 AI",
+            "description": "完全在浏览器中通过 WebGPU/WASM 隐私运行，并缓存于 IndexedDB。"
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "通过服务端代理生成多模态图像与文字向量。"
+          },
+          "remote": {
+            "label": "自定义远程端点",
+            "description": "连接 Ollama、OpenAI 兼容接口或你自托管的向量服务。"
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "浏览器向量模型",
+        "preloadModel": "下载 / 预加载模型",
+        "loadingModel": "正在下载模型…",
+        "modelReady": "已就绪 ({device})",
+        "preloadDone": "本地模型已下载并缓存到浏览器中。"
+      },
+      "gemini": {
+        "configured": "服务端已就绪",
+        "notConfigured": "需在服务端配置 GEMINI_API_KEY",
+        "helper": "通过服务端 /api/ai/embed 代理调用 Gemini Embedding 2，生成的向量会缓存在你的浏览器本地。"
+      },
+      "remote": {
+        "urlLabel": "向量端点 URL",
+        "modelLabel": "模型名称",
+        "formatLabel": "请求格式",
+        "formats": {
+          "auto": "自动检测",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "OpenAI 兼容 (/v1/embeddings)",
+          "custom": "自定义多模态 JSON"
+        },
+        "helper": "直接指向你的向量服务器（例如运行 embeddinggemma 的 Ollama 或自定义多模态视觉接口）。远程服务器需要开启 CORS。",
+        "testButton": "测试端点",
+        "testing": "测试中…",
+        "testFailed": "无法连接到向量端点。"
+      },
+      "tuning": {
+        "title": "排序与信号权重",
+        "resetDefaults": "恢复默认",
+        "autoIndex": "在智能推荐模式下自动后台生成图像向量",
+        "exploration": "探索与发现比例",
+        "likeWeight": "点赞权重",
+        "saveWeight": "收藏权重",
+        "dwellWeight": "停留时长权重",
+        "videoWeight": "视频观看权重"
+      },
+      "stats": {
+        "embedded": "已向量化",
+        "likes": "点赞",
+        "saves": "收藏",
+        "dwelled": "停留信号"
+      },
+      "actions": {
+        "embedLibrary": "立即索引全部图库",
+        "clearEmbeddings": "清除缓存向量",
+        "clearEmbeddingsDone": "已清除当前引擎的缓存向量。",
+        "resetTaste": "重置偏好画像",
+        "resetTasteDone": "已重置学习到的偏好画像。"
+      }
+    }
   }
 }

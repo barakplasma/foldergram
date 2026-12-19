@@ -1,8 +1,0 @@
-packages:
-  - server
-  - client
-  - docs
-
-onlyBuiltDependencies:
-  - esbuild
-  - sharp

@@ -392,6 +392,10 @@
           "rediscover": {
             "label": "Wiederentdecken",
             "description": "Holt ältere Beiträge zurück."
+          },
+          "algorithm": {
+            "label": "Algorithmus",
+            "description": "Personalisierter Feed aus deinen Likes, Speicherungen und deiner Betrachtungszeit."
           }
         }
       },
@@ -1575,5 +1579,90 @@
     "unlockFolderShare": "Diese Ordnerfreigabe konnte nicht entsperrt werden.",
     "loadSharedPost": "Dieser geteilte Beitrag konnte nicht geladen werden.",
     "loadPost": "Beitrag konnte nicht geladen werden"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "{count} eingebettet",
+      "refresh": "Aktualisieren",
+      "pause": "Pausieren",
+      "indexLibrary": "Mediathek indizieren",
+      "openSettings": "Algorithmus-KI-Einstellungen",
+      "loadingModel": "Browser-KI-Modell wird geladen…",
+      "indexingProgress": "Fotos werden eingebettet ({done} / {total})…",
+      "coldStartHint": "Like, speichere oder betrachte Fotos und Videos länger, um deinen privaten Empfehlungs-Feed zu trainieren.",
+      "signalSummary": "Lernt aus {likes} Likes · {saves} Speicherungen · {dwelled} betrachteten Beiträgen"
+    },
+    "settings": {
+      "eyebrow": "Empfehlungen",
+      "title": "KI-Empfehlungsalgorithmus",
+      "description": "Lernt aus deinen Likes, Speicherungen, Verweilzeiten und Videoaufrufen, um den Algorithmus-Feed mithilfe von Bild-Embeddings zu sortieren.",
+      "provider": {
+        "title": "Embedding-Engine",
+        "options": {
+          "local": {
+            "label": "Lokale Browser-KI",
+            "description": "Läuft privat im Browser mit WebGPU/WASM und IndexedDB-Cache."
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "Multimodale Bild- und Text-Embeddings über den Server-Proxy."
+          },
+          "remote": {
+            "label": "Eigener Remote-Endpunkt",
+            "description": "Verbinde dich mit Ollama, einer OpenAI-kompatiblen oder deiner eigenen Embedding-API."
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "Browser-Embedding-Modell",
+        "preloadModel": "Modell vorab laden",
+        "loadingModel": "Modell wird geladen…",
+        "modelReady": "Bereit ({device})",
+        "preloadDone": "Lokales Modell wurde heruntergeladen und im Browser zwischengespeichert."
+      },
+      "gemini": {
+        "configured": "Server bereit",
+        "notConfigured": "GEMINI_API_KEY auf dem Server setzen",
+        "helper": "Nutzt den serverseitigen /api/ai/embed-Proxy mit Gemini Embedding 2. Vektoren werden lokal im Browser zwischengespeichert."
+      },
+      "remote": {
+        "urlLabel": "Embedding-Endpunkt-URL",
+        "modelLabel": "Modellname",
+        "formatLabel": "Anfrageformat",
+        "formats": {
+          "auto": "Automatisch erkennen",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "OpenAI-kompatibel (/v1/embeddings)",
+          "custom": "Benutzerdefiniertes Multimodales JSON"
+        },
+        "helper": "Verweist direkt auf deinen Embedding-Server (z. B. Ollama mit embeddinggemma oder einen eigenen Vision-Endpunkt). CORS muss aktiviert sein.",
+        "testButton": "Endpunkt testen",
+        "testing": "Teste…",
+        "testFailed": "Embedding-Endpunkt ist nicht erreichbar."
+      },
+      "tuning": {
+        "title": "Ranking- & Signalgewichtung",
+        "resetDefaults": "Standardwerte zurücksetzen",
+        "autoIndex": "Beiträge im Algorithmus-Modus automatisch im Hintergrund einbetten",
+        "exploration": "Entdeckung & Abwechslung",
+        "likeWeight": "Gewichtung für Likes",
+        "saveWeight": "Gewichtung für Speicherungen",
+        "dwellWeight": "Gewichtung für Verweilzeit",
+        "videoWeight": "Gewichtung für Videowiedergabe"
+      },
+      "stats": {
+        "embedded": "Eingebettet",
+        "likes": "Likes",
+        "saves": "Gespeichert",
+        "dwelled": "Verweilsignale"
+      },
+      "actions": {
+        "embedLibrary": "Mediathek jetzt einbetten",
+        "clearEmbeddings": "Embedding-Cache leeren",
+        "clearEmbeddingsDone": "Zwischengespeicherte Embeddings für diesen Anbieter geleert.",
+        "resetTaste": "Geschmacksprofil zurücksetzen",
+        "resetTasteDone": "Gelerntes Geschmacksprofil wurde zurückgesetzt."
+      }
+    }
   }
 }

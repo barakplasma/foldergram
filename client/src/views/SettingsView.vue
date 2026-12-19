@@ -1164,6 +1164,7 @@
           </section>
 
           <AppearanceSettings />
+          <AlgorithmSettings />
         </template>
 
         <!-- CATEGORY: PLACES -->
@@ -1493,6 +1494,7 @@ import { useRoute, useRouter } from 'vue-router';
 import SourceSettings from '../components/SourceSettings.vue';
 import VideoPreviewReclamation from '../components/VideoPreviewReclamation.vue';
 import { useReelsStore } from '../stores/reels';
+import AlgorithmSettings from '../components/AlgorithmSettings.vue';
 import AppearanceSettings from '../components/AppearanceSettings.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import {
@@ -1893,6 +1895,11 @@ const homeFeedDefaultOptions = computed<Array<{ id: FeedMode; label: string; des
     id: 'rediscover',
     label: t('settings.general.homeFeed.options.rediscover.label'),
     description: t('settings.general.homeFeed.options.rediscover.description')
+  },
+  {
+    id: 'algorithm',
+    label: t('settings.general.homeFeed.options.algorithm.label'),
+    description: t('settings.general.homeFeed.options.algorithm.description')
   }
 ]);
 const reelsFeedDefaultOptions = computed<Array<{ id: ReelsFeedMode; label: string; description: string }>>(() => [

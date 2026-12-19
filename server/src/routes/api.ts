@@ -25,6 +25,7 @@ import { REEL_CURSOR_MAX_LENGTH } from '../utils/reels-utils.js';
 import { serveDerivativeForImage } from './lazy-derivatives.js';
 import { registerVideoPlaybackRoutes } from './video-playback.js';
 import { videoPreviewReclamation } from '../services/video-preview-reclamation.js';
+import { embedWithGemini, getGeminiEmbeddingStatus } from '../services/ai-embedding-service.js';
 
 const router = express.Router();
 
@@ -89,7 +90,7 @@ const deleteFolderQuerySchema = z.object({
   }, z.boolean())
 });
 const feedQuerySchema = paginationQuerySchema.extend({
-  mode: z.enum(['recent', 'rediscover', 'random']).default('random'),
+  mode: z.enum(['recent', 'rediscover', 'random', 'algorithm']).default('random'),
   seed: z.coerce.number().int().nonnegative().optional()
 });
 const reelsQuerySchema = paginationQuerySchema.extend({
@@ -103,8 +104,17 @@ const mediaSearchQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().min(1).max(160)
 });
 const homeFeedDefaultBodySchema = z.object({
-  defaultMode: z.enum(['recent', 'rediscover', 'random'])
+  defaultMode: z.enum(['recent', 'rediscover', 'random', 'algorithm'])
 });
+const aiEmbedBodySchema = z
+  .object({
+    imageBase64: z.string().min(16).max(1_500_000).optional(),
+    mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
+    text: z.string().trim().max(1000).optional()
+  })
+  .refine((body) => Boolean(body.imageBase64 || body.text), {
+    message: 'Provide imageBase64 or text to compute an embedding.'
+  });
 const heicImportBodySchema = z.object({ enabled: z.boolean() }).strict();
 const appLocaleBodySchema = z.object({
   defaultLocale: z.enum(['en', 'es', 'zh', 'de'])
@@ -1644,6 +1654,32 @@ for (const [operation, targetMode] of [['reclamation', 'streaming'], ['generatio
 
 router.get('/admin/stats', requireCapability('canAccessSettings', 'Admin access is required.'), (_request, response) => {
   response.json(galleryService.getStats());
+});
+
+const aiEmbedRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 240,
+  message: 'Too many embedding requests. Please wait a moment and try again.'
+});
+
+router.get('/ai/status', (_request, response) => {
+  response.json(getGeminiEmbeddingStatus());
+});
+
+router.post('/ai/embed', aiEmbedRateLimiter, async (request, response) => {
+  const body = aiEmbedBodySchema.parse(request.body);
+
+  try {
+    const result = await embedWithGemini(body);
+    response.json(result);
+  } catch (error) {
+    const status =
+      error instanceof Error && 'status' in error && typeof (error as { status?: unknown }).status === 'number'
+        ? (error as { status: number }).status
+        : 500;
+    const message = error instanceof Error ? error.message : 'Failed to compute Gemini embedding.';
+    response.status(status).json({ message });
+  }
 });
 
 export { router as apiRouter };

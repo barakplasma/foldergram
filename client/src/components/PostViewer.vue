@@ -612,6 +612,7 @@
   import { useImageCaptionEditor } from "../composables/useImageCaptionEditor"
   import { useNativeVideoMuteSync } from "../composables/useNativeVideoMuteSync"
   import type { ImageDetail, FolderSummary } from "../types/api"
+  import { useAlgorithmStore } from "../stores/algorithm"
   import { useAppStore } from "../stores/app"
   import { useAuthStore } from "../stores/auth"
   import { useLikesStore } from "../stores/likes"
@@ -1789,14 +1790,41 @@
     }
   }
 
+  const algorithmStore = useAlgorithmStore()
+  let viewerOpenedAt: number | null = null
+
+  function flushViewerDwell(target: ImageDetail | null = props.image) {
+    if (!target || viewerOpenedAt === null) {
+      viewerOpenedAt = null
+      return
+    }
+    const elapsedMs = Date.now() - viewerOpenedAt
+    viewerOpenedAt = null
+    if (elapsedMs < 300) {
+      return
+    }
+    if (target.mediaType === "video") {
+      const duration = target.durationMs && target.durationMs > 0 ? target.durationMs : 10_000
+      const estimatedLoops = elapsedMs > duration * 1.15 ? Math.floor(elapsedMs / duration) : 0
+      algorithmStore.recordVideoWatch(target, elapsedMs, target.durationMs, estimatedLoops)
+    } else {
+      algorithmStore.recordDwell(target, elapsedMs)
+    }
+  }
+
   onMounted(() => {
     void nextTick().then(updateSidebarLayout)
     window.addEventListener("resize", updateSidebarLayout)
     window.addEventListener("keydown", handleKeydown)
     void attemptVideoPlayback()
+    if (props.image) {
+      algorithmStore.recordPostOpen(props.image)
+      viewerOpenedAt = Date.now()
+    }
   })
 
   onUnmounted(() => {
+    flushViewerDwell()
     resetSidebarSheetGesture()
     resetMediaSheetRevealGesture()
     window.removeEventListener("resize", updateSidebarLayout)
@@ -1807,13 +1835,20 @@
   })
 
   watch(
-    () => props.image?.id,
-    (nextImageId, previousImageId) => {
-      if (!nextImageId || nextImageId === previousImageId) {
+    () => props.image,
+    (nextImage, previousImage) => {
+      if (nextImage?.id === previousImage?.id) {
         return
       }
 
-      closeCaptionEditor()
+      if (previousImage) {
+        flushViewerDwell(previousImage)
+      }
+      if (nextImage) {
+        algorithmStore.recordPostOpen(nextImage)
+        viewerOpenedAt = Date.now()
+        closeCaptionEditor()
+      }
     },
   )
 </script>

@@ -50,10 +50,10 @@ const envSchema = z.object({
 
 const parsed = envSchema.parse(process.env);
 const isProduction = parsed.NODE_ENV === 'production';
-const devClientPort = parsed.DEV_CLIENT_PORT ?? 4141;
+const devClientPort = parsed.DEV_CLIENT_PORT ?? 3000;
 const serverPort = isProduction
-  ? parsed.SERVER_PORT ?? 4141
-  : parsed.DEV_SERVER_PORT ?? 4140;
+  ? parsed.SERVER_PORT ?? 3000
+  : parsed.DEV_SERVER_PORT ?? 3000;
 const devClientPorts = Array.from({ length: 4 }, (_, index) => devClientPort + index);
 
 function resolveFromRoot(value: string): string {

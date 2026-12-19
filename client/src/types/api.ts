@@ -1,6 +1,6 @@
 import type { SupportedLocale } from '../locales';
 
-export type FeedMode = 'recent' | 'rediscover' | 'random';
+export type FeedMode = 'recent' | 'rediscover' | 'random' | 'algorithm';
 export type ReelsFeedMode = 'recommended' | 'recent' | 'random';
 export type FolderImageOrder = 'newest' | 'oldest';
 export type FolderDirectorySort = 'recent-desc' | 'images-desc' | 'name-asc' | 'name-desc' | 'path-asc';
