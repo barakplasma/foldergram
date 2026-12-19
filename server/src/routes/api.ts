@@ -26,6 +26,18 @@ import { serveDerivativeForImage } from './lazy-derivatives.js';
 import { registerVideoPlaybackRoutes } from './video-playback.js';
 import { videoPreviewReclamation } from '../services/video-preview-reclamation.js';
 import { embedWithGemini, getGeminiEmbeddingStatus } from '../services/ai-embedding-service.js';
+import {
+  OPENROUTER_SESSION_COOKIE_NAME,
+  OPENROUTER_STATE_COOKIE_NAME,
+  createOpenRouterOAuthUrl,
+  deleteOpenRouterSession,
+  embedWithOpenRouter,
+  getCookieValue,
+  getOpenRouterAuthStatus,
+  getOpenRouterSessionCookieOptions,
+  getOpenRouterStateCookieOptions,
+  isAllowedOpenRouterOrigin
+} from '../services/openrouter-oauth-service.js';
 
 const router = express.Router();
 
@@ -1694,6 +1706,63 @@ router.post('/ai/embed', aiEmbedRateLimiter, async (request, response) => {
         ? (error as { status: number }).status
         : 500;
     const message = error instanceof Error ? error.message : 'Failed to compute Gemini embedding.';
+    response.status(status).json({ message });
+  }
+});
+
+router.get('/openrouter/auth/url', (_request, response) => {
+  const { url, nonce } = createOpenRouterOAuthUrl();
+  response.cookie(OPENROUTER_STATE_COOKIE_NAME, nonce, {
+    ...getOpenRouterStateCookieOptions(),
+    maxAge: 10 * 60 * 1000
+  });
+  response.json({ url });
+});
+
+router.get('/openrouter/auth/status', (request, response) => {
+  const sessionId = getCookieValue(request, OPENROUTER_SESSION_COOKIE_NAME);
+  response.json(getOpenRouterAuthStatus(sessionId));
+});
+
+router.post('/openrouter/auth/logout', (request, response) => {
+  const requestHost = request.get('x-forwarded-host') ?? request.get('host') ?? undefined;
+  const forwardedProto = request.get('x-forwarded-proto') ?? undefined;
+  if (!isAllowedOpenRouterOrigin(request.get('origin'), requestHost, forwardedProto)) {
+    response.status(403).json({ message: 'Forbidden origin' });
+    return;
+  }
+
+  const sessionId = getCookieValue(request, OPENROUTER_SESSION_COOKIE_NAME);
+  deleteOpenRouterSession(sessionId);
+  response.clearCookie(OPENROUTER_SESSION_COOKIE_NAME, getOpenRouterSessionCookieOptions());
+  response.json({ ok: true });
+});
+
+router.post('/ai/openrouter/embed', aiEmbedRateLimiter, async (request, response) => {
+  const requestHost = request.get('x-forwarded-host') ?? request.get('host') ?? undefined;
+  const forwardedProto = request.get('x-forwarded-proto') ?? undefined;
+  if (!isAllowedOpenRouterOrigin(request.get('origin'), requestHost, forwardedProto)) {
+    response.status(403).json({ message: 'Forbidden origin' });
+    return;
+  }
+
+  const parsedBody = aiEmbedBodySchema.safeParse(request.body);
+  if (!parsedBody.success) {
+    const message = parsedBody.error.issues.map((issue) => issue.message).join('; ') || 'Invalid embedding request.';
+    response.status(400).json({ message });
+    return;
+  }
+
+  const sessionId = getCookieValue(request, OPENROUTER_SESSION_COOKIE_NAME);
+  try {
+    const result = await embedWithOpenRouter(sessionId, parsedBody.data);
+    response.json(result);
+  } catch (error) {
+    const status =
+      error instanceof Error && 'status' in error && typeof (error as { status?: unknown }).status === 'number'
+        ? (error as { status: number }).status
+        : 500;
+    const message = error instanceof Error ? error.message : 'Failed to compute OpenRouter embedding.';
     response.status(status).json({ message });
   }
 });

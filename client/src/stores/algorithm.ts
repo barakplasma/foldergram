@@ -4,6 +4,12 @@ import { computed, ref } from 'vue';
 import { fetchFeed } from '../api/gallery';
 import { requestJson } from '../api/http';
 import {
+  probeDeviceResources,
+  readSyncDeviceResourceSnapshot,
+  recommendDefaultFromResources,
+  type DeviceModelRecommendation
+} from '../ai/device-resources';
+import {
   computePostEmbedding,
   detectBrowserExecutionCapabilities,
   preloadLocalModel,
@@ -19,9 +25,12 @@ import {
 import {
   clearAllEngagements,
   clearEmbeddingsForProvider,
+  clearModelLoadGuard,
+  consumeCrashedModelId,
   loadAlgorithmSettings,
   loadAllEngagements,
   loadEmbeddingsForProvider,
+  markModelLoadStarted,
   saveAlgorithmSettings,
   saveEmbedding,
   saveEngagement
@@ -30,6 +39,7 @@ import {
   DEFAULT_ALGORITHM_SETTINGS,
   getProviderKey,
   LOCAL_MODEL_OPTIONS,
+  resolveActiveLocalModelId,
   type AlgorithmSettings,
   type BrowserExecutionCapabilities,
   type ModelLoadProgress,
@@ -46,8 +56,24 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
   const initialized = ref(false);
   const modelProgress = ref<ModelLoadProgress>({ status: 'idle', progress: 0 });
   const browserCapabilities = ref<BrowserExecutionCapabilities | null>(null);
+  const deviceRecommendation = ref<DeviceModelRecommendation>(
+    recommendDefaultFromResources(readSyncDeviceResourceSnapshot())
+  );
   const geminiConfigured = ref<boolean | null>(null);
   const geminiModel = ref<string>('gemini-embedding-2');
+  const openRouterStatus = ref<{
+    connected: boolean;
+    label: string | null;
+    isFreeTier: boolean | null;
+    limitRemaining: number | null;
+    callbackUrl: string;
+  }>({
+    connected: false,
+    label: null,
+    isFreeTier: null,
+    limitRemaining: null,
+    callbackUrl: ''
+  });
 
   const indexing = ref(false);
   const indexingTotal = ref(0);
@@ -83,6 +109,10 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
   });
 
   const activeEngineLabel = computed(() => {
+    if (settings.value.provider === 'openrouter') {
+      const model = settings.value.openRouterModel.trim() || 'google/gemini-embedding-2';
+      return `OpenRouter · ${model.split('/').at(-1) || model}`;
+    }
     if (settings.value.provider === 'gemini-embedding-2') {
       const model = settings.value.geminiModel.trim() || 'gemini-embedding-2';
       return settings.value.geminiBaseUrl.trim() ? `${model} (Self-hosted)` : model;
@@ -117,7 +147,9 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
   });
 
   async function refreshBrowserCapabilities() {
-    browserCapabilities.value = await detectBrowserExecutionCapabilities();
+    const caps = await detectBrowserExecutionCapabilities();
+    browserCapabilities.value = caps;
+    deviceRecommendation.value = await probeDeviceResources(caps);
   }
 
   async function refreshGeminiStatus() {
@@ -132,6 +164,46 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     }
   }
 
+  async function refreshOpenRouterStatus() {
+    try {
+      const status = await requestJson<{
+        connected: boolean;
+        label: string | null;
+        isFreeTier: boolean | null;
+        limitRemaining: number | null;
+        callbackUrl: string;
+      }>('/api/openrouter/auth/status');
+      openRouterStatus.value = {
+        connected: Boolean(status.connected),
+        label: status.label ?? null,
+        isFreeTier: typeof status.isFreeTier === 'boolean' ? status.isFreeTier : null,
+        limitRemaining: typeof status.limitRemaining === 'number' ? status.limitRemaining : null,
+        callbackUrl: status.callbackUrl ?? ''
+      };
+    } catch {
+      openRouterStatus.value = {
+        connected: false,
+        label: null,
+        isFreeTier: null,
+        limitRemaining: null,
+        callbackUrl: ''
+      };
+    }
+  }
+
+  async function disconnectOpenRouter() {
+    await requestJson<{ ok: boolean }>('/api/openrouter/auth/logout', {
+      method: 'POST'
+    });
+    openRouterStatus.value = {
+      ...openRouterStatus.value,
+      connected: false,
+      label: null,
+      isFreeTier: null,
+      limitRemaining: null
+    };
+  }
+
   async function initialize(force = false): Promise<void> {
     if (initialized.value && !force) {
       return;
@@ -142,6 +214,46 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     }
 
     initPromise = (async () => {
+      // Crash-loop protection: if a previous tab crashed mid-model load (e.g., mobile OOM),
+      // automatically step down to a lightweight safe model so the device never crash-loops.
+      let recoveredFromCrash = false;
+      const crashedModelId = consumeCrashedModelId();
+      if (crashedModelId && settings.value.provider === 'local-browser') {
+        const activeId = resolveActiveLocalModelId(settings.value);
+        if (activeId === crashedModelId) {
+          const fallbackModel =
+            crashedModelId === 'Xenova/dinov2-small' ? 'browser-fast-visual' : 'Xenova/dinov2-small';
+          settings.value = {
+            ...settings.value,
+            localModelId: fallbackModel,
+            localModelUserSelected: true
+          };
+          saveAlgorithmSettings(settings.value);
+          lastError.value = `Browser ran out of memory loading ${crashedModelId}. Switched automatically to ${fallbackModel === 'browser-fast-visual' ? 'Instant Visual (0 MB)' : 'DINOv2 Small (~25 MB)'}.`;
+          recoveredFromCrash = true;
+        }
+      }
+
+      // Probe real browser capabilities & storage quota so auto-selected defaults match actual device resources.
+      const caps = await detectBrowserExecutionCapabilities();
+      browserCapabilities.value = caps;
+      const recommendation = await probeDeviceResources(caps);
+      deviceRecommendation.value = recommendation;
+
+      if (
+        !recoveredFromCrash &&
+        !settings.value.localModelUserSelected &&
+        settings.value.provider === 'local-browser' &&
+        (settings.value.localModelId !== recommendation.modelId ||
+          settings.value.localExecutionProvider !== recommendation.executionProvider)
+      ) {
+        settings.value = {
+          ...settings.value,
+          localModelId: recommendation.modelId,
+          localExecutionProvider: recommendation.executionProvider
+        };
+      }
+
       const [loadedEmbeddings, loadedEngagements] = await Promise.all([
         loadEmbeddingsForProvider(providerKey.value),
         loadAllEngagements()
@@ -164,7 +276,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
 
       initialized.value = true;
       void refreshGeminiStatus();
-      void refreshBrowserCapabilities();
+      void refreshOpenRouterStatus();
     })();
 
     try {
@@ -370,6 +482,11 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     try {
       const currentKey = providerKey.value;
       const currentSettingsSnapshot = { ...settings.value, weights: { ...settings.value.weights } };
+      const isLocalOnnx =
+        currentSettingsSnapshot.provider === 'local-browser' &&
+        currentSettingsSnapshot.localModelId !== 'browser-fast-visual';
+      const activeLocalModelId = isLocalOnnx ? resolveActiveLocalModelId(currentSettingsSnapshot) : null;
+      let modelVerifiedInSession = false;
 
       while (activeQueueItems.size > 0 && token === queueCancelToken) {
         const nextEntry = activeQueueItems.entries().next().value as [number, FeedItem] | undefined;
@@ -385,7 +502,17 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
         }
 
         try {
+          if (activeLocalModelId && !modelVerifiedInSession) {
+            markModelLoadStarted(activeLocalModelId);
+          }
+
           const vector = await computePostEmbedding(item, currentSettingsSnapshot);
+
+          if (activeLocalModelId && !modelVerifiedInSession) {
+            clearModelLoadGuard();
+            modelVerifiedInSession = true;
+          }
+
           if (token !== queueCancelToken || providerKey.value !== currentKey) {
             break;
           }
@@ -395,13 +522,19 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
           await saveEmbedding(currentKey, postId, vector);
           indexingProcessed.value += 1;
         } catch (error) {
+          if (activeLocalModelId) {
+            clearModelLoadGuard();
+          }
           const message = error instanceof Error ? error.message : 'Failed to compute image embedding.';
           lastError.value = message;
 
-          // Stop early on fatal provider configuration errors (missing Gemini key or unreachable endpoint).
+          // Stop early on fatal provider/worker errors (worker crash, OOM, missing key, unreachable endpoint).
           if (
             currentSettingsSnapshot.provider !== 'local-browser' ||
-            message.includes('Web Workers are not supported')
+            message.includes('Web Workers are not supported') ||
+            message.includes('worker crashed') ||
+            message.includes('Failed to load browser ONNX') ||
+            /out of memory|oom|allocation failed/i.test(message)
           ) {
             activeQueueItems.clear();
             break;
@@ -411,6 +544,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
         }
       }
     } finally {
+      clearModelLoadGuard();
       queueRunning = false;
       if (token === queueCancelToken) {
         indexing.value = false;
@@ -528,9 +662,18 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
       return;
     }
     lastError.value = null;
+    const activeModelId =
+      settings.value.localModelId !== 'browser-fast-visual'
+        ? resolveActiveLocalModelId(settings.value)
+        : null;
     try {
+      if (activeModelId) {
+        markModelLoadStarted(activeModelId);
+      }
       await preloadLocalModel(settings.value);
+      clearModelLoadGuard();
     } catch (error) {
+      clearModelLoadGuard();
       lastError.value = error instanceof Error ? error.message : 'Failed to download local AI model.';
       throw error;
     }
@@ -590,6 +733,16 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     engagementsVersion.value += 1;
   }
 
+  async function applyRecommendedLocalModel() {
+    const rec = deviceRecommendation.value;
+    await updateSettings({
+      provider: 'local-browser',
+      localModelId: rec.modelId,
+      localModelUserSelected: false,
+      localExecutionProvider: rec.executionProvider
+    });
+  }
+
   function resetWeightsToDefaults() {
     void updateSettings({
       explorationRate: DEFAULT_ALGORITHM_SETTINGS.explorationRate,
@@ -602,8 +755,10 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     initialized,
     modelProgress,
     browserCapabilities,
+    deviceRecommendation,
     geminiConfigured,
     geminiModel,
+    openRouterStatus,
     indexing,
     indexingTotal,
     indexingProcessed,
@@ -616,7 +771,10 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     activeEngineLabel,
     tasteProfile,
     initialize,
+    refreshBrowserCapabilities,
     refreshGeminiStatus,
+    refreshOpenRouterStatus,
+    disconnectOpenRouter,
     recordLike,
     syncLikedItems,
     recordSave,
@@ -634,6 +792,7 @@ export const useAlgorithmStore = defineStore('algorithm', () => {
     preloadCurrentModel,
     testEndpoint,
     updateSettings,
+    applyRecommendedLocalModel,
     clearEmbeddingCache,
     resetTasteProfile,
     resetWeightsToDefaults

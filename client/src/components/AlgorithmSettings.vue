@@ -1,5 +1,5 @@
 <template>
-  <section id="algorithm" class="card grid gap-5 p-8 max-sm:p-5">
+  <section id="embeddings" class="card grid gap-5 p-8 max-sm:p-5">
     <div class="flex items-start justify-between gap-4 max-sm:flex-col">
       <div class="grid gap-1">
         <span class="eyebrow">{{ t('algorithm.settings.eyebrow') }}</span>
@@ -8,6 +8,11 @@
           {{ t('algorithm.settings.description') }}
         </p>
       </div>
+      <span
+        class="inline-flex items-center justify-center min-h-8 px-[0.75rem] py-[0.35rem] rounded-full text-[0.76rem] font-bold whitespace-nowrap text-accent-strong bg-[color-mix(in_srgb,var(--accent-soft)_78%,transparent_22%)]"
+      >
+        {{ algorithmStore.activeEngineLabel }}
+      </span>
     </div>
 
     <!-- Embedding Provider Selector -->
@@ -16,7 +21,7 @@
         {{ t('algorithm.settings.provider.title') }}
       </h3>
 
-      <div class="grid gap-2.5 sm:grid-cols-3">
+      <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <button
           v-for="option in providerOptions"
           :key="option.id"
@@ -57,6 +62,27 @@
         <p v-if="selectedLocalModel" class="m-0 text-[0.8rem] text-muted leading-[1.45]">
           {{ selectedLocalModel.description }}
         </p>
+        <div
+          v-if="recommendedLocalModel"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-[0.65rem] bg-surface px-3 py-2 text-[0.78rem] text-muted"
+        >
+          <span>
+            {{
+              t('algorithm.settings.local.recommendedForDevice', {
+                model: recommendedLocalModel.label,
+                resources: deviceResourceSummary || detectedHardwareSummary || 'WASM'
+              })
+            }}
+          </span>
+          <button
+            v-if="algorithmStore.settings.localModelId !== recommendedLocalModel.id"
+            type="button"
+            class="border-0 bg-transparent p-0 text-[0.78rem] font-semibold text-accent-strong cursor-pointer hover:underline"
+            @click="handleUseRecommendedModel"
+          >
+            {{ t('algorithm.settings.local.useRecommended') }}
+          </button>
+        </div>
       </div>
 
       <div v-if="algorithmStore.settings.localModelId === 'custom-onnx'" class="grid gap-1.5">
@@ -146,6 +172,115 @@
             :style="{ width: `${Math.min(100, Math.max(2, Math.round(algorithmStore.modelProgress.progress)))}%` }"
           />
         </div>
+      </div>
+    </div>
+
+    <!-- OpenRouter OAuth PKCE Account & Embeddings -->
+    <div
+      v-else-if="algorithmStore.settings.provider === 'openrouter'"
+      class="grid gap-3.5 rounded-[0.9rem] border border-border bg-surface-alt/55 p-4"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid gap-0.5">
+          <strong class="text-[0.88rem] text-text">{{ t('algorithm.settings.openrouter.title') }}</strong>
+          <span v-if="algorithmStore.openRouterStatus.connected && algorithmStore.openRouterStatus.label" class="text-[0.76rem] text-muted">
+            {{ t('algorithm.settings.openrouter.keyLabel', { label: algorithmStore.openRouterStatus.label }) }}
+          </span>
+        </div>
+        <span
+          class="text-[0.76rem] font-semibold"
+          :class="algorithmStore.openRouterStatus.connected ? 'text-accent-strong' : 'text-muted'"
+        >
+          {{
+            algorithmStore.openRouterStatus.connected
+              ? t('algorithm.settings.openrouter.connected')
+              : t('algorithm.settings.openrouter.disconnected')
+          }}
+        </span>
+      </div>
+
+      <p class="m-0 text-[0.8rem] leading-[1.5] text-muted">
+        {{ t('algorithm.settings.openrouter.helper') }}
+      </p>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          v-if="!algorithmStore.openRouterStatus.connected"
+          type="button"
+          class="btn-primary min-h-9 px-4 text-[0.84rem]"
+          :disabled="connectingOpenRouter"
+          @click="handleConnectOpenRouter"
+        >
+          {{
+            connectingOpenRouter
+              ? t('algorithm.settings.openrouter.connecting')
+              : t('algorithm.settings.openrouter.signInButton')
+          }}
+        </button>
+        <template v-else>
+          <button
+            type="button"
+            class="btn-ghost min-h-9 px-3.5 text-[0.83rem]"
+            :disabled="connectingOpenRouter"
+            @click="handleConnectOpenRouter"
+          >
+            {{ t('algorithm.settings.openrouter.reconnectButton') }}
+          </button>
+          <button
+            type="button"
+            class="btn-ghost min-h-9 px-3.5 text-[0.83rem] text-[#c0392b]"
+            :disabled="disconnectingOpenRouter"
+            @click="handleDisconnectOpenRouter"
+          >
+            {{ t('algorithm.settings.openrouter.disconnectButton') }}
+          </button>
+        </template>
+      </div>
+
+      <p
+        v-if="openRouterAuthError"
+        class="m-0 rounded-[0.65rem] border border-[rgba(214,48,49,0.22)] bg-[rgba(214,48,49,0.08)] px-3 py-2 text-[0.8rem] text-[#c0392b]"
+        role="alert"
+      >
+        {{ openRouterAuthError }}
+      </p>
+
+      <div class="grid gap-1.5">
+        <label class="text-[0.84rem] font-semibold text-text" for="algorithm-openrouter-model">
+          {{ t('algorithm.settings.openrouter.modelLabel') }}
+        </label>
+        <input
+          id="algorithm-openrouter-model"
+          v-model="openRouterModelDraft"
+          list="algorithm-openrouter-model-presets"
+          type="text"
+          class="min-h-10 rounded-[0.7rem] border border-border bg-surface px-3 text-[0.86rem] text-text"
+          placeholder="google/gemini-embedding-2"
+          @change="commitOpenRouterModel"
+        />
+        <datalist id="algorithm-openrouter-model-presets">
+          <option v-for="preset in OPENROUTER_EMBEDDING_MODELS" :key="preset.id" :value="preset.id">
+            {{ preset.label }}
+          </option>
+        </datalist>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          class="btn-ghost min-h-9 px-3.5 text-[0.83rem]"
+          :disabled="testingEndpoint || !algorithmStore.openRouterStatus.connected"
+          @click="handleTestEndpoint"
+        >
+          {{ testingEndpoint ? t('algorithm.settings.remote.testing') : t('algorithm.settings.remote.testButton') }}
+        </button>
+        <span
+          v-if="endpointTestResult"
+          class="text-[0.8rem]"
+          :class="endpointTestResult.ok ? 'text-accent-strong' : 'text-[#c0392b]'"
+        >
+          {{ endpointTestResult.message }}
+        </span>
       </div>
     </div>
 
@@ -496,12 +631,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { formatDeviceResourceSummary } from '../ai/device-resources';
 import {
   GEMINI_EMBEDDING_MODELS,
   LOCAL_MODEL_OPTIONS,
+  OPENROUTER_EMBEDDING_MODELS,
   type BrowserExecutionProvider,
   type EmbeddingProviderKind,
   type LocalEmbeddingModelId,
@@ -515,19 +652,40 @@ const { t } = useI18n();
 const algorithmStore = useAlgorithmStore();
 
 const customLocalModelDraft = ref(algorithmStore.settings.customLocalModelId);
+const openRouterModelDraft = ref(algorithmStore.settings.openRouterModel);
 const geminiModelDraft = ref(algorithmStore.settings.geminiModel);
 const geminiBaseUrlDraft = ref(algorithmStore.settings.geminiBaseUrl);
 const remoteEndpointUrlDraft = ref(algorithmStore.settings.remoteEndpointUrl);
 const remoteModelDraft = ref(algorithmStore.settings.remoteModel);
 const preloadingModel = ref(false);
 const testingEndpoint = ref(false);
+const connectingOpenRouter = ref(false);
+const disconnectingOpenRouter = ref(false);
+const openRouterAuthError = ref<string | null>(null);
 const endpointTestResult = ref<{ ok: boolean; message: string } | null>(null);
 const actionMessage = ref<string | null>(null);
+
+let openRouterPopup: Window | null = null;
+let openRouterPollTimer: number | null = null;
+
+function stopOpenRouterPolling() {
+  if (openRouterPollTimer !== null) {
+    window.clearInterval(openRouterPollTimer);
+    openRouterPollTimer = null;
+  }
+}
 
 watch(
   () => algorithmStore.settings.customLocalModelId,
   (val) => {
     customLocalModelDraft.value = val;
+  }
+);
+
+watch(
+  () => algorithmStore.settings.openRouterModel,
+  (val) => {
+    openRouterModelDraft.value = val;
   }
 );
 
@@ -566,6 +724,11 @@ const providerOptions = computed<Array<{ id: EmbeddingProviderKind; label: strin
     description: t('algorithm.settings.provider.options.local.description')
   },
   {
+    id: 'openrouter',
+    label: t('algorithm.settings.provider.options.openrouter.label'),
+    description: t('algorithm.settings.provider.options.openrouter.description')
+  },
+  {
     id: 'gemini-embedding-2',
     label: t('algorithm.settings.provider.options.gemini.label'),
     description: t('algorithm.settings.provider.options.gemini.description')
@@ -579,6 +742,14 @@ const providerOptions = computed<Array<{ id: EmbeddingProviderKind; label: strin
 
 const selectedLocalModel = computed(() =>
   LOCAL_MODEL_OPTIONS.find((option) => option.id === algorithmStore.settings.localModelId)
+);
+
+const recommendedLocalModel = computed(() =>
+  LOCAL_MODEL_OPTIONS.find((option) => option.id === algorithmStore.deviceRecommendation.modelId)
+);
+
+const deviceResourceSummary = computed(() =>
+  formatDeviceResourceSummary(algorithmStore.deviceRecommendation.snapshot)
 );
 
 const showWebNNPowerPreference = computed(() => {
@@ -611,7 +782,12 @@ function selectProvider(provider: EmbeddingProviderKind) {
 function onLocalModelChange(event: Event) {
   const value = (event.target as HTMLSelectElement).value as LocalEmbeddingModelId;
   actionMessage.value = null;
-  void algorithmStore.updateSettings({ localModelId: value });
+  void algorithmStore.updateSettings({ localModelId: value, localModelUserSelected: true });
+}
+
+function handleUseRecommendedModel() {
+  actionMessage.value = null;
+  void algorithmStore.applyRecommendedLocalModel();
 }
 
 function onExecutionProviderChange(event: Event) {
@@ -630,6 +806,13 @@ function commitCustomLocalModel() {
   actionMessage.value = null;
   void algorithmStore.updateSettings({
     customLocalModelId: customLocalModelDraft.value.trim() || 'onnx-community/embeddinggemma-2-ONNX'
+  });
+}
+
+function commitOpenRouterModel() {
+  endpointTestResult.value = null;
+  void algorithmStore.updateSettings({
+    openRouterModel: openRouterModelDraft.value.trim() || 'google/gemini-embedding-2'
   });
 }
 
@@ -674,6 +857,89 @@ function onWeightInput(key: keyof SignalWeights, event: Event) {
   });
 }
 
+async function handleConnectOpenRouter() {
+  openRouterAuthError.value = null;
+  endpointTestResult.value = null;
+  actionMessage.value = null;
+  connectingOpenRouter.value = true;
+  try {
+    const response = await fetch('/api/openrouter/auth/url', { credentials: 'include' });
+    if (!response.ok) {
+      throw new Error(t('algorithm.settings.openrouter.authUrlFailed'));
+    }
+    const { url } = (await response.json()) as { url?: string };
+    if (!url) {
+      throw new Error(t('algorithm.settings.openrouter.authUrlFailed'));
+    }
+
+    // Open OpenRouter's authorization URL directly in the popup (never a container route).
+    const popup = window.open(url, 'openrouter_oauth_popup', 'width=600,height=720');
+    if (!popup) {
+      connectingOpenRouter.value = false;
+      openRouterAuthError.value = t('algorithm.settings.openrouter.popupBlocked');
+      return;
+    }
+
+    openRouterPopup = popup;
+    stopOpenRouterPolling();
+    openRouterPollTimer = window.setInterval(() => {
+      if (!popup.closed) {
+        return;
+      }
+      stopOpenRouterPolling();
+      openRouterPopup = null;
+      connectingOpenRouter.value = false;
+      void algorithmStore.refreshOpenRouterStatus();
+    }, 500);
+  } catch (error) {
+    connectingOpenRouter.value = false;
+    openRouterAuthError.value =
+      error instanceof Error ? error.message : t('algorithm.settings.openrouter.authFailed');
+  }
+}
+
+async function handleDisconnectOpenRouter() {
+  disconnectingOpenRouter.value = true;
+  openRouterAuthError.value = null;
+  endpointTestResult.value = null;
+  try {
+    await algorithmStore.disconnectOpenRouter();
+    actionMessage.value = t('algorithm.settings.openrouter.disconnectedDone');
+  } catch (error) {
+    openRouterAuthError.value =
+      error instanceof Error ? error.message : t('algorithm.settings.openrouter.disconnectFailed');
+  } finally {
+    disconnectingOpenRouter.value = false;
+  }
+}
+
+function handleOpenRouterOAuthMessage(event: MessageEvent) {
+  if (event.origin !== window.location.origin) {
+    return;
+  }
+  if (!openRouterPopup || event.source !== openRouterPopup) {
+    return;
+  }
+  const data = event.data as { type?: string; provider?: string; error?: string } | null;
+  if (!data || data.provider !== 'openrouter') {
+    return;
+  }
+
+  if (data.type === 'OAUTH_AUTH_SUCCESS') {
+    stopOpenRouterPolling();
+    openRouterPopup = null;
+    connectingOpenRouter.value = false;
+    openRouterAuthError.value = null;
+    actionMessage.value = t('algorithm.settings.openrouter.connectedDone');
+    void algorithmStore.refreshOpenRouterStatus();
+  } else if (data.type === 'OAUTH_AUTH_ERROR') {
+    stopOpenRouterPolling();
+    openRouterPopup = null;
+    connectingOpenRouter.value = false;
+    openRouterAuthError.value = data.error || t('algorithm.settings.openrouter.authFailed');
+  }
+}
+
 async function handlePreloadModel() {
   if (algorithmStore.settings.localModelId === 'custom-onnx') {
     commitCustomLocalModel();
@@ -691,7 +957,9 @@ async function handlePreloadModel() {
 }
 
 async function handleTestEndpoint() {
-  if (algorithmStore.settings.provider === 'gemini-embedding-2') {
+  if (algorithmStore.settings.provider === 'openrouter') {
+    commitOpenRouterModel();
+  } else if (algorithmStore.settings.provider === 'gemini-embedding-2') {
     commitGeminiFields();
   } else {
     commitRemoteFields();
@@ -722,6 +990,12 @@ async function handleResetTaste() {
 }
 
 onMounted(() => {
+  window.addEventListener('message', handleOpenRouterOAuthMessage);
   void algorithmStore.initialize();
+});
+
+onUnmounted(() => {
+  window.removeEventListener('message', handleOpenRouterOAuthMessage);
+  stopOpenRouterPolling();
 });
 </script>

@@ -1,4 +1,4 @@
-export type EmbeddingProviderKind = 'local-browser' | 'gemini-embedding-2' | 'custom-remote';
+export type EmbeddingProviderKind = 'local-browser' | 'openrouter' | 'gemini-embedding-2' | 'custom-remote';
 
 export type LocalEmbeddingModelId =
   | 'onnx-community/embeddinggemma-2-ONNX'
@@ -49,11 +49,13 @@ export interface SignalWeights {
 export interface AlgorithmSettings {
   provider: EmbeddingProviderKind;
   localModelId: LocalEmbeddingModelId;
+  localModelUserSelected: boolean;
   customLocalModelId: string;
   localExecutionProvider: BrowserExecutionProvider;
   webnnPowerPreference: WebNNPowerPreference;
   geminiModel: string;
   geminiBaseUrl: string;
+  openRouterModel: string;
   remoteEndpointUrl: string;
   remoteModel: string;
   remoteFormat: RemoteEndpointFormat;
@@ -120,6 +122,33 @@ export const GEMINI_EMBEDDING_MODELS = [
   }
 ] as const;
 
+export const OPENROUTER_EMBEDDING_MODELS = [
+  {
+    id: 'google/gemini-embedding-2',
+    label: 'google/gemini-embedding-2 (Multimodal Image + Text)'
+  },
+  {
+    id: 'google/gemini-embedding-001',
+    label: 'google/gemini-embedding-001 (Google Text)'
+  },
+  {
+    id: 'openai/text-embedding-3-small',
+    label: 'openai/text-embedding-3-small (OpenAI Fast)'
+  },
+  {
+    id: 'openai/text-embedding-3-large',
+    label: 'openai/text-embedding-3-large (OpenAI High Quality)'
+  },
+  {
+    id: 'qwen/qwen3-embedding-8b',
+    label: 'qwen/qwen3-embedding-8b (Qwen 3)'
+  },
+  {
+    id: 'baai/bge-m3',
+    label: 'baai/bge-m3 (Multilingual)'
+  }
+] as const;
+
 export const LOCAL_MODEL_OPTIONS: readonly LocalModelOption[] = [
   {
     id: 'onnx-community/embeddinggemma-2-ONNX',
@@ -178,11 +207,13 @@ export const LOCAL_MODEL_OPTIONS: readonly LocalModelOption[] = [
 export const DEFAULT_ALGORITHM_SETTINGS: AlgorithmSettings = {
   provider: 'local-browser',
   localModelId: 'onnx-community/embeddinggemma-2-ONNX',
+  localModelUserSelected: false,
   customLocalModelId: 'onnx-community/embeddinggemma-2-ONNX',
   localExecutionProvider: 'auto',
   webnnPowerPreference: 'default',
   geminiModel: 'gemini-embedding-2',
   geminiBaseUrl: '',
+  openRouterModel: 'google/gemini-embedding-2',
   remoteEndpointUrl: '',
   remoteModel: 'gemini-embedding-2',
   remoteFormat: 'auto',
@@ -208,11 +239,22 @@ export function resolveActiveLocalModelId(
 export function getProviderKey(
   settings: Pick<
     AlgorithmSettings,
-    'provider' | 'localModelId' | 'customLocalModelId' | 'geminiModel' | 'geminiBaseUrl' | 'remoteEndpointUrl' | 'remoteModel'
+    | 'provider'
+    | 'localModelId'
+    | 'customLocalModelId'
+    | 'geminiModel'
+    | 'geminiBaseUrl'
+    | 'openRouterModel'
+    | 'remoteEndpointUrl'
+    | 'remoteModel'
   >
 ): string {
   if (settings.provider === 'local-browser') {
     return `local:${resolveActiveLocalModelId(settings)}`;
+  }
+  if (settings.provider === 'openrouter') {
+    const model = settings.openRouterModel.trim() || 'google/gemini-embedding-2';
+    return `openrouter:${model}`;
   }
   if (settings.provider === 'gemini-embedding-2') {
     const model = settings.geminiModel.trim() || 'gemini-embedding-2';

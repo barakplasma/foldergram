@@ -299,6 +299,37 @@ async function embedWithGeminiEndpoint(
   return l2Normalize(payload.embedding);
 }
 
+async function embedWithOpenRouterEndpoint(
+  settings: AlgorithmSettings,
+  item: FeedItem,
+  imageBlob: Blob
+): Promise<Float32Array> {
+  const imageBase64 = await blobToResizedJpegBase64(imageBlob, 256);
+  const text = buildPostMetadataText(item);
+  const model = settings.openRouterModel.trim() || 'google/gemini-embedding-2';
+
+  const payload = await requestJson<{ embedding: number[]; model: string; dims: number }>(
+    '/api/ai/openrouter/embed',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        imageBase64,
+        mimeType: 'image/jpeg',
+        text,
+        model
+      })
+    }
+  );
+
+  if (!Array.isArray(payload.embedding) || payload.embedding.length === 0) {
+    throw new Error(`OpenRouter (${model}) returned an empty vector.`);
+  }
+
+  progressListener?.({ status: 'ready', progress: 100, device: 'remote' });
+  return l2Normalize(payload.embedding);
+}
+
 export function extractVectorFromRemotePayload(payload: unknown): number[] | null {
   if (!payload || typeof payload !== 'object') {
     return null;
@@ -463,6 +494,28 @@ export async function testRemoteEmbeddingEndpoint(
 ): Promise<{ ok: boolean; dims: number; latencyMs: number; message: string }> {
   const start = performance.now();
 
+  if (settings.provider === 'openrouter') {
+    const model = settings.openRouterModel.trim() || 'google/gemini-embedding-2';
+    const payload = await requestJson<{ embedding: number[]; model: string; dims: number }>(
+      '/api/ai/openrouter/embed',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          text: 'Foldergram connection test photo',
+          model
+        })
+      }
+    );
+    const latencyMs = Math.round(performance.now() - start);
+    return {
+      ok: true,
+      dims: payload.dims ?? payload.embedding.length,
+      latencyMs,
+      message: `Connected to OpenRouter · ${payload.model} (${payload.dims ?? payload.embedding.length}-dim in ${latencyMs} ms)`
+    };
+  }
+
   if (settings.provider === 'gemini-embedding-2') {
     const model = settings.geminiModel.trim() || 'gemini-embedding-2';
     const baseUrl = settings.geminiBaseUrl.trim() || undefined;
@@ -563,6 +616,10 @@ export async function computePostEmbedding(item: FeedItem, settings: AlgorithmSe
   }
 
   const imageBlob = await fetchImageBlob(item.thumbnailUrl);
+
+  if (settings.provider === 'openrouter') {
+    return embedWithOpenRouterEndpoint(settings, item, imageBlob);
+  }
 
   if (settings.provider === 'gemini-embedding-2') {
     return embedWithGeminiEndpoint(settings, item, imageBlob);

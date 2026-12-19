@@ -274,6 +274,11 @@
         "label": "General Settings",
         "description": "Stories mode, excluded folders, and feed defaults"
       },
+      "embeddings": {
+        "label": "Embeddings & AI",
+        "shortLabel": "Embeddings and AI",
+        "description": "Embedding models, WebNN acceleration, remote endpoints, and ranking"
+      },
       "sources": {
         "label": "Sources",
         "description": "Set up and manage local folders & Immich Integration."
@@ -1603,6 +1608,10 @@
             "label": "In-Browser Local AI",
             "description": "Runs privately inside your browser with WebNN, WebGPU, or WASM and IndexedDB caching."
           },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "Sign in with your OpenRouter account via OAuth PKCE to use cloud embedding models."
+          },
           "gemini": {
             "label": "Gemini Embedding 2",
             "description": "Multimodal image and caption embeddings via the server proxy."
@@ -1632,10 +1641,30 @@
           "lowPower": "Low Power"
         },
         "detectedHardware": "Detected browser backends: {backends}",
+        "recommendedForDevice": "Recommended for this device ({resources}): {model}",
+        "useRecommended": "Use recommended",
         "preloadModel": "Download / preload model",
         "loadingModel": "Downloading model…",
         "modelReady": "Ready ({device})",
         "preloadDone": "Local model downloaded and cached in your browser."
+      },
+      "openrouter": {
+        "title": "OpenRouter Account",
+        "connected": "Connected",
+        "disconnected": "Not signed in",
+        "keyLabel": "Key: {label}",
+        "helper": "Sign in with OpenRouter using OAuth PKCE. Your OpenRouter API key is exchanged and stored only on the server inside an HttpOnly session—no manual API key copy-pasting needed.",
+        "signInButton": "Sign in with OpenRouter",
+        "connecting": "Waiting for OpenRouter…",
+        "reconnectButton": "Reconnect account",
+        "disconnectButton": "Disconnect",
+        "connectedDone": "Connected to OpenRouter.",
+        "disconnectedDone": "Disconnected from OpenRouter.",
+        "modelLabel": "OpenRouter Embedding Model",
+        "popupBlocked": "Popup was blocked. Please allow popups for this site and try signing in again.",
+        "authUrlFailed": "Unable to start OpenRouter sign-in.",
+        "authFailed": "OpenRouter sign-in failed.",
+        "disconnectFailed": "Unable to disconnect OpenRouter."
       },
       "gemini": {
         "configured": "Server ready",

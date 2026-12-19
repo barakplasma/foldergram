@@ -274,6 +274,11 @@
         "label": "Ajustes generales",
         "description": "Modo de stories, carpetas excluidas y valores del feed"
       },
+      "embeddings": {
+        "label": "Embeddings e IA",
+        "shortLabel": "Embeddings e IA",
+        "description": "Modelos de embeddings, aceleración WebNN, endpoints remotos y ranking"
+      },
       "sources": {
         "label": "Fuentes",
         "description": "Configura y administra las carpetas locales y la integración con Immich."
@@ -1603,6 +1608,10 @@
             "label": "IA local en el navegador",
             "description": "Se ejecuta de forma privada en tu navegador con WebNN, WebGPU o WASM y caché IndexedDB."
           },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "Inicia sesión con tu cuenta de OpenRouter mediante OAuth PKCE para usar modelos de embeddings en la nube."
+          },
           "gemini": {
             "label": "Gemini Embedding 2",
             "description": "Embeddings multimodales de imagen y descripción mediante el proxy del servidor."
@@ -1632,10 +1641,30 @@
           "lowPower": "Bajo consumo"
         },
         "detectedHardware": "Motores detectados en el navegador: {backends}",
+        "recommendedForDevice": "Recomendado para este dispositivo ({resources}): {model}",
+        "useRecommended": "Usar recomendado",
         "preloadModel": "Descargar / precargar modelo",
         "loadingModel": "Descargando modelo…",
         "modelReady": "Listo ({device})",
         "preloadDone": "Modelo local descargado y guardado en la caché del navegador."
+      },
+      "openrouter": {
+        "title": "Cuenta de OpenRouter",
+        "connected": "Conectado",
+        "disconnected": "Sin iniciar sesión",
+        "keyLabel": "Clave: {label}",
+        "helper": "Inicia sesión en OpenRouter con OAuth PKCE. Tu clave de API de OpenRouter se intercambia y almacena solo en el servidor mediante una sesión HttpOnly, sin copiar claves manualmente.",
+        "signInButton": "Iniciar sesión con OpenRouter",
+        "connecting": "Esperando a OpenRouter…",
+        "reconnectButton": "Volver a conectar",
+        "disconnectButton": "Desconectar",
+        "connectedDone": "Conectado a OpenRouter.",
+        "disconnectedDone": "Desconectado de OpenRouter.",
+        "modelLabel": "Modelo de embeddings de OpenRouter",
+        "popupBlocked": "Se bloqueó la ventana emergente. Permite las ventanas emergentes para este sitio e inténtalo de nuevo.",
+        "authUrlFailed": "No se pudo iniciar el acceso con OpenRouter.",
+        "authFailed": "Error al iniciar sesión con OpenRouter.",
+        "disconnectFailed": "No se pudo desconectar OpenRouter."
       },
       "gemini": {
         "configured": "Servidor listo",

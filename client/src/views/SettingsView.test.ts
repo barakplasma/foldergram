@@ -175,7 +175,7 @@ describe('SettingsView', () => {
     ]);
     expect(wrapper.text()).toContain('Set up and manage local folders & Immich Integration.');
 
-    for (const section of ['library', 'general', 'places', 'access', 'status', 'sources']) {
+    for (const section of ['library', 'general', 'embeddings', 'places', 'access', 'status', 'sources']) {
       await wrapper.get(`a[href="/settings#${section}"]`).trigger('click');
       await flushPromises();
       expect(router.currentRoute.value.fullPath).toBe(`/settings#${section}`);
@@ -183,6 +183,13 @@ describe('SettingsView', () => {
         `/settings#${section}`, `/settings#${section}`
       ]);
     }
+
+    await router.push('/settings#algorithm');
+    await flushPromises();
+    expect(wrapper.findAll('a[aria-current="location"]').map(link => link.attributes('href'))).toEqual([
+      '/settings#embeddings', '/settings#embeddings'
+    ]);
+    expect(wrapper.find('#embeddings').exists()).toBe(true);
     wrapper.unmount();
   });
 

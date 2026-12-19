@@ -12,44 +12,61 @@ export const repositoryRoot = path.resolve(moduleDirectory, '../../..');
 
 dotenv.config({ path: path.join(repositoryRoot, '.env') });
 
+const PLACEHOLDER_VALUES = new Set(['', 'none', 'null', 'undefined']);
+
+function normalizeEnvValue(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || PLACEHOLDER_VALUES.has(trimmed.toLowerCase())) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+const optionalPositiveInt = z.coerce.number().int().positive().optional().catch(undefined);
+
 const envSchema = z.object({
-  SERVER_PORT: z.coerce.number().int().positive().optional(),
-  DEV_SERVER_PORT: z.coerce.number().int().positive().optional(),
-  DEV_CLIENT_PORT: z.coerce.number().int().positive().optional(),
-  DATA_ROOT: z.string().default('./data'),
-  DATA_DIR: z.string().optional(),
-  GALLERY_ROOT: z.string().optional(),
-  DB_DIR: z.string().optional(),
-  THUMBNAILS_DIR: z.string().optional(),
-  PREVIEWS_DIR: z.string().optional(),
-  LOG_VERBOSE: z.string().optional(),
-  SCAN_MEDIA_ERROR_MODE: z.enum(['skip', 'fail']).default('skip'),
-  SCAN_DISCOVERY_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4),
-  SCAN_DERIVATIVE_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4),
-  PUBLIC_DEMO_MODE: z.string().optional(),
-  INITIAL_ADMIN_PASSWORD: z.string().optional(),
-  INITIAL_ADMIN_PASSWORD_FILE: z.string().optional(),
-  CSRF_TRUSTED_ORIGINS: z.string().optional(),
-  GALLERY_EXCLUDED_FOLDERS: z.string().optional(),
-  GALLERY_WATCH_ENABLED: z.enum(['true', 'false']).default('false'),
-  IMAGE_DETAIL_SOURCE: z.enum(['preview', 'original']).default('preview'),
-  HEIC_ENABLED: z.enum(['true', 'false']).optional(),
-  HEIC_DECODE_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
-  HEIC_DECODE_QUEUE_LIMIT: z.coerce.number().int().min(1).max(128).default(32),
-  HEIC_MAX_INPUT_BYTES: z.coerce.number().int().min(1).max(67_108_864).default(67_108_864),
-  HEIC_MAX_PIXELS: z.coerce.number().int().min(1).max(64_000_000).default(64_000_000),
-  HEIC_JOB_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(60_000),
-  DERIVATIVE_MODE: z.enum(['eager', 'lazy']).default('eager'),
-  VIDEO_DELIVERY_MODE: z.enum(['streaming', 'previews']).default('streaming'),
-  HLS_CACHE_DIR: z.string().optional(),
-  HLS_CACHE_MAX_BYTES: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(2_147_483_648),
-  HLS_CACHE_MAX_AGE_HOURS: z.coerce.number().positive().max(Number.MAX_SAFE_INTEGER / 3_600_000).default(24),
-  HLS_TRANSCODE_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(1),
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development')
+  SERVER_PORT: optionalPositiveInt,
+  DEV_SERVER_PORT: optionalPositiveInt,
+  DEV_CLIENT_PORT: optionalPositiveInt,
+  DATA_ROOT: z.string().default('./data').catch('./data'),
+  DATA_DIR: z.string().optional().catch(undefined),
+  GALLERY_ROOT: z.string().optional().catch(undefined),
+  DB_DIR: z.string().optional().catch(undefined),
+  THUMBNAILS_DIR: z.string().optional().catch(undefined),
+  PREVIEWS_DIR: z.string().optional().catch(undefined),
+  LOG_VERBOSE: z.string().optional().catch(undefined),
+  SCAN_MEDIA_ERROR_MODE: z.enum(['skip', 'fail']).default('skip').catch('skip'),
+  SCAN_DISCOVERY_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4).catch(4),
+  SCAN_DERIVATIVE_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4).catch(4),
+  PUBLIC_DEMO_MODE: z.string().optional().catch(undefined),
+  INITIAL_ADMIN_PASSWORD: z.string().optional().catch(undefined),
+  INITIAL_ADMIN_PASSWORD_FILE: z.string().optional().catch(undefined),
+  CSRF_TRUSTED_ORIGINS: z.string().optional().catch(undefined),
+  GALLERY_EXCLUDED_FOLDERS: z.string().optional().catch(undefined),
+  GALLERY_WATCH_ENABLED: z.enum(['true', 'false']).default('false').catch('false'),
+  IMAGE_DETAIL_SOURCE: z.enum(['preview', 'original']).default('preview').catch('preview'),
+  HEIC_ENABLED: z.enum(['true', 'false']).optional().catch(undefined),
+  HEIC_DECODE_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1).catch(1),
+  HEIC_DECODE_QUEUE_LIMIT: z.coerce.number().int().min(1).max(128).default(32).catch(32),
+  HEIC_MAX_INPUT_BYTES: z.coerce.number().int().min(1).max(67_108_864).default(67_108_864).catch(67_108_864),
+  HEIC_MAX_PIXELS: z.coerce.number().int().min(1).max(64_000_000).default(64_000_000).catch(64_000_000),
+  HEIC_JOB_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(60_000).catch(60_000),
+  DERIVATIVE_MODE: z.enum(['eager', 'lazy']).default('eager').catch('eager'),
+  VIDEO_DELIVERY_MODE: z.enum(['streaming', 'previews']).default('streaming').catch('streaming'),
+  HLS_CACHE_DIR: z.string().optional().catch(undefined),
+  HLS_CACHE_MAX_BYTES: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(2_147_483_648).catch(2_147_483_648),
+  HLS_CACHE_MAX_AGE_HOURS: z.coerce.number().positive().max(Number.MAX_SAFE_INTEGER / 3_600_000).default(24).catch(24),
+  HLS_TRANSCODE_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(1).catch(1),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development').catch('development')
 });
 
 const sanitizedEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([, value]) => typeof value === 'string' && value.trim().length > 0)
+  Object.entries(process.env)
+    .map(([key, value]) => [key, normalizeEnvValue(value)] as const)
+    .filter((entry): entry is [string, string] => entry[1] !== undefined)
 );
 
 const parsed = envSchema.parse(sanitizedEnv);

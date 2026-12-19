@@ -48,6 +48,7 @@ type TensorLike = {
 type EmbeddingRunner = (payload: { imageBlob?: Blob; text?: string }) => Promise<Float32Array>;
 
 interface NavigatorWithML extends Navigator {
+  deviceMemory?: number;
   ml?: {
     createContext: (options?: {
       deviceType?: 'npu' | 'gpu' | 'cpu';
@@ -58,6 +59,32 @@ interface NavigatorWithML extends Navigator {
     requestAdapter: () => Promise<unknown>;
   };
 }
+
+function isMobileEnvironment(): boolean {
+  const nav = globalThis.navigator as NavigatorWithML | undefined;
+  const ua = nav?.userAgent ?? '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) {
+    return true;
+  }
+  if (typeof nav?.deviceMemory === 'number' && nav.deviceMemory <= 4) {
+    return true;
+  }
+  return false;
+}
+
+function configureOnnxWasmMemory(): void {
+  const onnxWasm = (env.backends as { onnx?: { wasm?: { numThreads?: number; proxy?: boolean } } })?.onnx?.wasm;
+  if (!onnxWasm) {
+    return;
+  }
+  const mobile = isMobileEnvironment();
+  const cores = typeof globalThis.navigator?.hardwareConcurrency === 'number' ? globalThis.navigator.hardwareConcurrency : 2;
+  // Cap WASM threads to prevent multiplying memory arenas (critical for Android Chrome OOM safety).
+  onnxWasm.numThreads = mobile ? 1 : Math.max(1, Math.min(2, cores));
+  onnxWasm.proxy = false;
+}
+
+configureOnnxWasmMemory();
 
 let activeCacheKey: string | null = null;
 let activeDevice: RuntimeDevice = 'wasm';
@@ -89,14 +116,10 @@ async function detectCapabilities(): Promise<BrowserExecutionCapabilities> {
   let webgpu = false;
 
   if (nav?.ml && typeof nav.ml.createContext === 'function') {
-    const [npuOk, gpuOk, cpuOk] = await Promise.all([
-      probeWebNNDevice(nav.ml, 'npu'),
-      probeWebNNDevice(nav.ml, 'gpu'),
-      probeWebNNDevice(nav.ml, 'cpu')
-    ]);
-    webnnNpu = npuOk;
-    webnnGpu = gpuOk;
-    webnnCpu = cpuOk;
+    // Probe sequentially to avoid simultaneously allocating multiple hardware ML contexts on mobile.
+    webnnNpu = await probeWebNNDevice(nav.ml, 'npu');
+    webnnGpu = await probeWebNNDevice(nav.ml, 'gpu');
+    webnnCpu = await probeWebNNDevice(nav.ml, 'cpu');
   }
 
   if (nav?.gpu && typeof nav.gpu.requestAdapter === 'function') {
@@ -120,28 +143,46 @@ async function detectCapabilities(): Promise<BrowserExecutionCapabilities> {
   return cachedCapabilities;
 }
 
-async function resolveDeviceFallbackOrder(preferred: BrowserExecutionProvider): Promise<RuntimeDevice[]> {
+async function resolveDeviceFallbackOrder(
+  preferred: BrowserExecutionProvider,
+  task: EmbeddingTask
+): Promise<RuntimeDevice[]> {
   const caps = await detectCapabilities();
-  const available: RuntimeDevice[] = [];
+  const mobile = isMobileEnvironment();
 
+  if (preferred === 'auto') {
+    // On mobile browsers (e.g., Android Chrome), large multimodal transformer graphs frequently crash
+    // mobile GPU/WebNN drivers (VK_ERROR_DEVICE_LOST / OOM) when compiling shaders or retrying backends.
+    // Use single-threaded low-memory WASM first on mobile for heavy multimodal models unless explicitly overridden.
+    if (mobile && task === 'multimodal-embedding-gemma2') {
+      return ['wasm'];
+    }
+    if (mobile) {
+      return caps.webgpu ? ['webgpu', 'wasm'] : ['wasm'];
+    }
+
+    const desktopOrder: RuntimeDevice[] = [];
+    if (caps.webnnNpu) desktopOrder.push('webnn-npu');
+    if (caps.webnnGpu) desktopOrder.push('webnn-gpu');
+    if (caps.webgpu) desktopOrder.push('webgpu');
+    if (caps.webnnCpu) desktopOrder.push('webnn-cpu');
+    desktopOrder.push('wasm');
+    return desktopOrder;
+  }
+
+  const available: RuntimeDevice[] = [];
   if (caps.webnnNpu) available.push('webnn-npu');
   if (caps.webnnGpu) available.push('webnn-gpu');
   if (caps.webgpu) available.push('webgpu');
   if (caps.webnnCpu) available.push('webnn-cpu');
   available.push('wasm');
 
-  if (preferred === 'auto') {
-    return available;
-  }
-
   const ordered: RuntimeDevice[] = [];
   if (preferred === 'wasm' || available.includes(preferred)) {
     ordered.push(preferred);
   }
-  for (const device of available) {
-    if (!ordered.includes(device)) {
-      ordered.push(device);
-    }
+  if (!ordered.includes('wasm')) {
+    ordered.push('wasm');
   }
   return ordered;
 }
@@ -149,15 +190,23 @@ async function resolveDeviceFallbackOrder(preferred: BrowserExecutionProvider): 
 function buildSessionOptions(
   device: RuntimeDevice,
   powerPreference: WebNNPowerPreference
-): Record<string, unknown> | undefined {
+): Record<string, unknown> {
+  const mobile = isMobileEnvironment();
+  const baseOptions: Record<string, unknown> = mobile
+    ? {
+        // Minimize peak memory retention on mobile browsers to prevent Android LMK / renderer OOM kills.
+        enableCpuMemArena: false,
+        enableMemPattern: false
+      }
+    : {};
+
   if (!device.startsWith('webnn-')) {
-    return undefined;
+    return baseOptions;
   }
 
   const deviceType = device.replace('webnn-', '') as 'npu' | 'gpu' | 'cpu';
-  // Configure ONNX Runtime WebNN Execution Provider with automatic WASM fallback
-  // for operators or dynamic shapes not natively supported by the device's WebNN backend.
   return {
+    ...baseOptions,
     executionProviders: [
       {
         name: 'webnn',
@@ -244,6 +293,18 @@ function extractEmbeddingVector(
   throw new Error('Model output did not contain an embedding tensor.');
 }
 
+async function decodeCompactRawImage(blob: Blob, maxSide = 224): Promise<RawImage> {
+  const raw = await RawImage.fromBlob(blob);
+  const longest = Math.max(raw.width, raw.height);
+  if (longest <= maxSide) {
+    return raw;
+  }
+  const scale = maxSide / longest;
+  const targetWidth = Math.max(16, Math.round(raw.width * scale));
+  const targetHeight = Math.max(16, Math.round(raw.height * scale));
+  return raw.resize(targetWidth, targetHeight);
+}
+
 function makeProgressCallback(modelId: string, device: RuntimeDevice) {
   return (info: { status?: string; progress?: number; file?: string }) => {
     if (typeof info.progress === 'number') {
@@ -282,16 +343,12 @@ async function createEmbeddingGemma2Runner(
   const modelOptions: Record<string, unknown> = {
     config: visionTextConfig,
     device,
-    progress_callback
+    progress_callback,
+    session_options: buildSessionOptions(device, powerPreference)
   };
 
   if (dtype) {
     modelOptions.dtype = dtype;
-  }
-
-  const sessionOptions = buildSessionOptions(device, powerPreference);
-  if (sessionOptions) {
-    modelOptions.session_options = sessionOptions;
   }
 
   const model = (await AutoModel.from_pretrained(modelId, modelOptions)) as unknown as (
@@ -306,7 +363,8 @@ async function createEmbeddingGemma2Runner(
       return extractEmbeddingVector(outputs, inputs.attention_mask);
     }
 
-    const image = await RawImage.fromBlob(imageBlob);
+    // Cap image dimensions to 224px to keep vision patch tokens and attention memory compact.
+    const image = await decodeCompactRawImage(imageBlob, 224);
     const prompt = cleanText ? `<|image|> ${cleanText}` : null;
     const inputs = await processor(prompt, image);
     const outputs = await model(inputs);
@@ -329,16 +387,12 @@ async function createPipelineRunner(
 
   const options: Record<string, unknown> = {
     device,
-    progress_callback: makeProgressCallback(modelId, device)
+    progress_callback: makeProgressCallback(modelId, device),
+    session_options: buildSessionOptions(device, powerPreference)
   };
 
   if (dtype) {
     options.dtype = dtype;
-  }
-
-  const sessionOptions = buildSessionOptions(device, powerPreference);
-  if (sessionOptions) {
-    options.session_options = sessionOptions;
   }
 
   const extractor = await loadPipeline(task, modelId, options);
@@ -354,7 +408,7 @@ async function createPipelineRunner(
       throw new Error('Missing image blob for vision embedding.');
     }
 
-    const image = await RawImage.fromBlob(imageBlob);
+    const image = await decodeCompactRawImage(imageBlob, 256);
     const output = await extractor(image, { pooling: 'mean', normalize: true });
     return l2Normalize(output.data);
   };
@@ -362,14 +416,20 @@ async function createPipelineRunner(
 
 function getDtypesToTry(modelId: string, task: EmbeddingTask, device: RuntimeDevice): Array<string | undefined> {
   const lower = modelId.toLowerCase();
+  const mobile = isMobileEnvironment();
 
-  // EmbeddingGemma 2 activations do not support fp16; prefer compact q4, then q8, then fp32.
+  // CRITICAL: Never escalate EmbeddingGemma 2 to q8 (~485 MB) or fp32 (~1.67 GB) in a browser tab,
+  // which triggers immediate OOM kills on mobile/Android devices. Stay strictly on compact q4.
   if (task === 'multimodal-embedding-gemma2') {
-    return ['q4', 'q8', 'fp32', undefined];
+    return ['q4'];
   }
 
   if (lower.includes('embeddinggemma')) {
-    return ['q8', 'q4', 'fp32', undefined];
+    return mobile ? ['q4'] : ['q4', 'q8'];
+  }
+
+  if (mobile) {
+    return ['q8', undefined];
   }
 
   if (device === 'webgpu' || device === 'webnn-gpu' || device === 'webnn-npu') {
@@ -392,7 +452,8 @@ async function getRunner(
 
   activeCacheKey = cacheKey;
   runnerPromise = (async () => {
-    const devicesToTry = await resolveDeviceFallbackOrder(executionProvider);
+    configureOnnxWasmMemory();
+    const devicesToTry = await resolveDeviceFallbackOrder(executionProvider, task);
     let lastError: unknown = null;
 
     for (const device of devicesToTry) {

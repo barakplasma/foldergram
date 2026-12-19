@@ -12,6 +12,7 @@ import { blockPublicDemoMutations } from './middleware/public-demo-mode.js';
 import { routeTimingMiddleware } from './middleware/route-timing.js';
 import { apiRouter } from './routes/api.js';
 import { authService } from './services/auth-service.js';
+import { handleOpenRouterOAuthCallback } from './services/openrouter-oauth-service.js';
 import { cachedThumbnailsRouter, cachedPreviewsRouter, lazyThumbnailsRouter, lazyPreviewsRouter } from './routes/lazy-derivatives.js';
 
 export function applyApiNoStoreHeaders(response: Pick<express.Response, 'setHeader'>) {
@@ -41,10 +42,15 @@ export function createApp() {
   });
   app.use('/api', blockPublicDemoMutations, requireTrustedMutationRequest, requireApiAuthentication, sourcesRouter, apiRouter);
 
+  // OpenRouter OAuth PKCE popup callback (register both with and without trailing slash).
+  app.get(['/auth/callback', '/auth/callback/'], (request, response) => {
+    void handleOpenRouterOAuthCallback(request, response);
+  });
+
   const clientDist = path.join(repositoryRoot, 'client', 'dist');
   if (fs.existsSync(clientDist)) {
     app.use(express.static(clientDist));
-    app.get(/^(?!\/api|\/thumbnails|\/previews).*/, (_request, response) => {
+    app.get(/^(?!\/api|\/thumbnails|\/previews|\/auth\/callback).*/, (_request, response) => {
       response.sendFile(path.join(clientDist, 'index.html'));
     });
   }

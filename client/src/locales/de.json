@@ -274,6 +274,11 @@
         "label": "Allgemeine Einstellungen",
         "description": "Stories-Modus, ausgeschlossene Ordner und Feed-Standards"
       },
+      "embeddings": {
+        "label": "Embeddings & KI",
+        "shortLabel": "Embeddings und KI",
+        "description": "Embedding-Modelle, WebNN-Beschleunigung, Remote-Endpunkte und Ranking"
+      },
       "sources": {
         "label": "Quellen",
         "description": "Lokale Ordner und die Immich-Integration einrichten und verwalten."
@@ -1603,6 +1608,10 @@
             "label": "Lokale Browser-KI",
             "description": "Läuft privat im Browser mit WebNN, WebGPU oder WASM und IndexedDB-Cache."
           },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "Mit deinem OpenRouter-Konto per OAuth PKCE anmelden, um Cloud-Embedding-Modelle zu nutzen."
+          },
           "gemini": {
             "label": "Gemini Embedding 2",
             "description": "Multimodale Bild- und Text-Embeddings über den Server-Proxy."
@@ -1632,10 +1641,30 @@
           "lowPower": "Energiesparen"
         },
         "detectedHardware": "Erkannte Browser-Backends: {backends}",
+        "recommendedForDevice": "Empfohlen für dieses Gerät ({resources}): {model}",
+        "useRecommended": "Empfehlung übernehmen",
         "preloadModel": "Modell vorab laden",
         "loadingModel": "Modell wird geladen…",
         "modelReady": "Bereit ({device})",
         "preloadDone": "Lokales Modell wurde heruntergeladen und im Browser zwischengespeichert."
+      },
+      "openrouter": {
+        "title": "OpenRouter-Konto",
+        "connected": "Verbunden",
+        "disconnected": "Nicht angemeldet",
+        "keyLabel": "Schlüssel: {label}",
+        "helper": "Melde dich per OAuth PKCE bei OpenRouter an. Dein OpenRouter-API-Schlüssel wird nur serverseitig in einer HttpOnly-Sitzung gespeichert – kein manuelles Kopieren nötig.",
+        "signInButton": "Mit OpenRouter anmelden",
+        "connecting": "Warte auf OpenRouter…",
+        "reconnectButton": "Neu verbinden",
+        "disconnectButton": "Trennen",
+        "connectedDone": "Mit OpenRouter verbunden.",
+        "disconnectedDone": "Von OpenRouter getrennt.",
+        "modelLabel": "OpenRouter-Embedding-Modell",
+        "popupBlocked": "Das Popup wurde blockiert. Bitte erlaube Popups für diese Seite und versuche es erneut.",
+        "authUrlFailed": "OpenRouter-Anmeldung konnte nicht gestartet werden.",
+        "authFailed": "OpenRouter-Anmeldung fehlgeschlagen.",
+        "disconnectFailed": "OpenRouter konnte nicht getrennt werden."
       },
       "gemini": {
         "configured": "Server bereit",

@@ -1,4 +1,8 @@
 import {
+  readSyncDeviceResourceSnapshot,
+  recommendDefaultFromResources
+} from './device-resources';
+import {
   DEFAULT_ALGORITHM_SETTINGS,
   type AlgorithmSettings,
   type PostEngagement,
@@ -10,6 +14,8 @@ const DB_VERSION = 1;
 const EMBEDDINGS_STORE = 'embeddings';
 const ENGAGEMENTS_STORE = 'engagements';
 const SETTINGS_STORAGE_KEY = 'foldergram-ai-settings-v1';
+const CRASH_GUARD_STORAGE_KEY = 'foldergram-ai-model-inflight-v1';
+const CRASH_GUARD_TTL_MS = 24 * 60 * 60 * 1000;
 
 // In-memory fallback when IndexedDB is unavailable (e.g., jsdom tests or strict private browsing).
 const memoryEmbeddings = new Map<string, StoredEmbedding>();
@@ -53,19 +59,34 @@ function openAiDatabase(): Promise<IDBDatabase | null> {
 }
 
 export function loadAlgorithmSettings(): AlgorithmSettings {
+  const recommended = recommendDefaultFromResources(readSyncDeviceResourceSnapshot());
+  const defaultLocalModelId = recommended.modelId;
   if (typeof window === 'undefined') {
-    return { ...DEFAULT_ALGORITHM_SETTINGS, weights: { ...DEFAULT_ALGORITHM_SETTINGS.weights } };
+    return {
+      ...DEFAULT_ALGORITHM_SETTINGS,
+      localModelId: defaultLocalModelId,
+      localModelUserSelected: false,
+      localExecutionProvider: recommended.executionProvider,
+      weights: { ...DEFAULT_ALGORITHM_SETTINGS.weights }
+    };
   }
 
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) {
-      return { ...DEFAULT_ALGORITHM_SETTINGS, weights: { ...DEFAULT_ALGORITHM_SETTINGS.weights } };
+      return {
+        ...DEFAULT_ALGORITHM_SETTINGS,
+        localModelId: defaultLocalModelId,
+        localModelUserSelected: false,
+        localExecutionProvider: recommended.executionProvider,
+        weights: { ...DEFAULT_ALGORITHM_SETTINGS.weights }
+      };
     }
 
     const parsed = JSON.parse(raw) as Partial<AlgorithmSettings>;
     const provider =
       parsed.provider === 'local-browser' ||
+      parsed.provider === 'openrouter' ||
       parsed.provider === 'gemini-embedding-2' ||
       parsed.provider === 'custom-remote'
         ? parsed.provider
@@ -80,7 +101,7 @@ export function loadAlgorithmSettings(): AlgorithmSettings {
       parsed.localModelId === 'browser-fast-visual' ||
       parsed.localModelId === 'custom-onnx'
         ? parsed.localModelId
-        : DEFAULT_ALGORITHM_SETTINGS.localModelId;
+        : defaultLocalModelId;
 
     const localExecutionProvider =
       parsed.localExecutionProvider === 'auto' ||
@@ -120,6 +141,10 @@ export function loadAlgorithmSettings(): AlgorithmSettings {
     return {
       provider,
       localModelId,
+      localModelUserSelected:
+        typeof parsed.localModelUserSelected === 'boolean'
+          ? parsed.localModelUserSelected
+          : Boolean(parsed.localModelId),
       customLocalModelId:
         typeof parsed.customLocalModelId === 'string'
           ? parsed.customLocalModelId
@@ -131,6 +156,10 @@ export function loadAlgorithmSettings(): AlgorithmSettings {
           ? parsed.geminiModel.trim()
           : DEFAULT_ALGORITHM_SETTINGS.geminiModel,
       geminiBaseUrl: typeof parsed.geminiBaseUrl === 'string' ? parsed.geminiBaseUrl : '',
+      openRouterModel:
+        typeof parsed.openRouterModel === 'string' && parsed.openRouterModel.trim()
+          ? parsed.openRouterModel.trim()
+          : DEFAULT_ALGORITHM_SETTINGS.openRouterModel,
       remoteEndpointUrl: typeof parsed.remoteEndpointUrl === 'string' ? parsed.remoteEndpointUrl : '',
       remoteModel: typeof parsed.remoteModel === 'string' ? parsed.remoteModel : DEFAULT_ALGORITHM_SETTINGS.remoteModel,
       remoteFormat,
@@ -157,6 +186,56 @@ export function saveAlgorithmSettings(settings: AlgorithmSettings): void {
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // Ignore storage quota errors in restricted browsing modes.
+  }
+}
+
+export function markModelLoadStarted(modelId: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(
+      CRASH_GUARD_STORAGE_KEY,
+      JSON.stringify({ modelId, startedAt: Date.now() })
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function clearModelLoadGuard(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(CRASH_GUARD_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function consumeCrashedModelId(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(CRASH_GUARD_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    window.localStorage.removeItem(CRASH_GUARD_STORAGE_KEY);
+    const parsed = JSON.parse(raw) as { modelId?: unknown; startedAt?: unknown };
+    if (
+      typeof parsed.modelId === 'string' &&
+      parsed.modelId.trim().length > 0 &&
+      typeof parsed.startedAt === 'number' &&
+      Date.now() - parsed.startedAt < CRASH_GUARD_TTL_MS
+    ) {
+      return parsed.modelId;
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 

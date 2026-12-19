@@ -274,6 +274,11 @@
         "label": "常规设置",
         "description": "Stories 模式、排除文件夹和动态流默认项"
       },
+      "embeddings": {
+        "label": "嵌入与 AI",
+        "shortLabel": "嵌入与 AI",
+        "description": "嵌入模型、WebNN 加速、远程端点和推荐排序"
+      },
       "sources": {
         "label": "媒体来源",
         "description": "设置和管理本地文件夹与 Immich 集成。"
@@ -1603,6 +1608,10 @@
             "label": "浏览器本地 AI",
             "description": "完全在浏览器中通过 WebNN、WebGPU 或 WASM 隐私运行，并缓存于 IndexedDB。"
           },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "通过 OAuth PKCE 登录你的 OpenRouter 账号，使用云端嵌入模型。"
+          },
           "gemini": {
             "label": "Gemini Embedding 2",
             "description": "通过服务端代理生成多模态图像与文字向量。"
@@ -1632,10 +1641,30 @@
           "lowPower": "低功耗"
         },
         "detectedHardware": "检测到的浏览器后端：{backends}",
+        "recommendedForDevice": "适合此设备的推荐模型（{resources}）：{model}",
+        "useRecommended": "使用推荐",
         "preloadModel": "下载 / 预加载模型",
         "loadingModel": "正在下载模型…",
         "modelReady": "已就绪 ({device})",
         "preloadDone": "本地模型已下载并缓存到浏览器中。"
+      },
+      "openrouter": {
+        "title": "OpenRouter 账号",
+        "connected": "已连接",
+        "disconnected": "未登录",
+        "keyLabel": "密钥：{label}",
+        "helper": "通过 OAuth PKCE 登录 OpenRouter。你的 OpenRouter API 密钥仅在服务端交换并保存在 HttpOnly 会话中，无需手动复制粘贴密钥。",
+        "signInButton": "使用 OpenRouter 登录",
+        "connecting": "正在等待 OpenRouter 授权…",
+        "reconnectButton": "重新连接",
+        "disconnectButton": "断开连接",
+        "connectedDone": "已连接到 OpenRouter。",
+        "disconnectedDone": "已断开 OpenRouter 连接。",
+        "modelLabel": "OpenRouter 向量模型",
+        "popupBlocked": "弹窗已被拦截。请允许此站点打开弹窗后重试。",
+        "authUrlFailed": "无法启动 OpenRouter 登录。",
+        "authFailed": "OpenRouter 登录失败。",
+        "disconnectFailed": "无法断开 OpenRouter 连接。"
       },
       "gemini": {
         "configured": "服务端已就绪",

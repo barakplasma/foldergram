@@ -118,8 +118,6 @@
             </span>
           </div>
         </div>
-
-        <AlgorithmFeedBar v-if="feedStore.mode === 'algorithm'" />
       </section>
 
       <!-- States -->
@@ -308,7 +306,6 @@ import { useI18n } from 'vue-i18n';
 import { routerKey, RouterLink } from 'vue-router';
 
 import { triggerManualScan } from '../api/gallery';
-import AlgorithmFeedBar from '../components/AlgorithmFeedBar.vue';
 import Avatar from '../components/Avatar.vue';
 import EmptyState from '../components/EmptyState.vue';
 import ErrorState from '../components/ErrorState.vue';

@@ -87,6 +87,7 @@ export default defineConfig(async ({ command, mode }) => {
       allowedHosts: true as const,
       proxy: {
         '/api': `http://localhost:${devServerPort}`,
+        '/auth/callback': `http://localhost:${devServerPort}`,
         '/thumbnails': `http://localhost:${devServerPort}`,
         '/previews': `http://localhost:${devServerPort}`
       }
