@@ -274,6 +274,11 @@
         "label": "常规设置",
         "description": "Stories 模式、排除文件夹和动态流默认项"
       },
+      "embeddings": {
+        "label": "嵌入与 AI",
+        "shortLabel": "嵌入与 AI",
+        "description": "嵌入模型、WebNN 加速、远程端点和推荐排序"
+      },
       "sources": {
         "label": "媒体来源",
         "description": "设置和管理本地文件夹与 Immich 集成。"
@@ -392,6 +397,10 @@
           "rediscover": {
             "label": "重新发现",
             "description": "让较早的精选内容再次出现。"
+          },
+          "algorithm": {
+            "label": "智能推荐",
+            "description": "根据你的点赞、收藏和停留观看时长进行个性化推荐。"
           }
         }
       },
@@ -1575,5 +1584,135 @@
     "unlockFolderShare": "无法解锁此文件夹共享。",
     "loadSharedPost": "无法加载此共享帖子。",
     "loadPost": "无法加载帖子"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "已向量化 {count} 项",
+      "refresh": "刷新推荐",
+      "pause": "暂停",
+      "indexLibrary": "索引图库",
+      "openSettings": "推荐算法 AI 设置",
+      "loadingModel": "正在下载浏览器 AI 模型…",
+      "indexingProgress": "正在提取图像向量 ({done} / {total})…",
+      "coldStartHint": "点赞、收藏或停留浏览照片与视频，即可训练你的私密个性化推荐流。",
+      "signalSummary": "正在学习：{likes} 次点赞 · {saves} 次收藏 · {dwelled} 次深度浏览"
+    },
+    "settings": {
+      "eyebrow": "个性化推荐",
+      "title": "AI 推荐算法",
+      "description": "通过分析你的点赞、收藏、停留时长与视频观看情况，结合图像向量在本地排序你的推荐信息流。",
+      "provider": {
+        "title": "向量引擎",
+        "options": {
+          "local": {
+            "label": "浏览器本地 AI",
+            "description": "完全在浏览器中通过 WebNN、WebGPU 或 WASM 隐私运行，并缓存于 IndexedDB。"
+          },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "通过 OAuth PKCE 登录你的 OpenRouter 账号，使用云端嵌入模型。"
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "通过服务端代理生成多模态图像与文字向量。"
+          },
+          "remote": {
+            "label": "自定义远程端点",
+            "description": "连接 Ollama、OpenAI 兼容接口或你自托管的向量服务。"
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "浏览器向量模型 (ONNX Runtime)",
+        "customModelLabel": "自定义 Hugging Face ONNX 模型 ID",
+        "executionProviderLabel": "硬件加速器 (ONNX Runtime EP)",
+        "executionProviders": {
+          "auto": "自动 (WebNN NPU/GPU → WebGPU → WASM)",
+          "webnnNpu": "WebNN · NPU",
+          "webnnGpu": "WebNN · GPU",
+          "webnnCpu": "WebNN · CPU",
+          "webgpu": "WebGPU",
+          "wasm": "WebAssembly (CPU)"
+        },
+        "powerPreferenceLabel": "WebNN 功耗偏好",
+        "powerPreferences": {
+          "default": "默认",
+          "highPerformance": "高性能",
+          "lowPower": "低功耗"
+        },
+        "detectedHardware": "检测到的浏览器后端：{backends}",
+        "recommendedForDevice": "适合此设备的推荐模型（{resources}）：{model}",
+        "useRecommended": "使用推荐",
+        "preloadModel": "下载 / 预加载模型",
+        "loadingModel": "正在下载模型…",
+        "modelReady": "已就绪 ({device})",
+        "preloadDone": "本地模型已下载并缓存到浏览器中。"
+      },
+      "openrouter": {
+        "title": "OpenRouter 账号",
+        "connected": "已连接",
+        "disconnected": "未登录",
+        "keyLabel": "密钥：{label}",
+        "helper": "通过 OAuth PKCE 登录 OpenRouter。你的 OpenRouter API 密钥仅在服务端交换并保存在 HttpOnly 会话中，无需手动复制粘贴密钥。",
+        "signInButton": "使用 OpenRouter 登录",
+        "connecting": "正在等待 OpenRouter 授权…",
+        "reconnectButton": "重新连接",
+        "disconnectButton": "断开连接",
+        "connectedDone": "已连接到 OpenRouter。",
+        "disconnectedDone": "已断开 OpenRouter 连接。",
+        "modelLabel": "OpenRouter 向量模型",
+        "popupBlocked": "弹窗已被拦截。请允许此站点打开弹窗后重试。",
+        "authUrlFailed": "无法启动 OpenRouter 登录。",
+        "authFailed": "OpenRouter 登录失败。",
+        "disconnectFailed": "无法断开 OpenRouter 连接。"
+      },
+      "gemini": {
+        "configured": "服务端已就绪",
+        "selfHostedReady": "已设置自托管 Base URL",
+        "notConfigured": "请填写自托管 Base URL 或设置 GEMINI_API_KEY",
+        "modelLabel": "Gemini 向量模型",
+        "baseUrlLabel": "自定义自托管 Base URL（可选）",
+        "helper": "支持 gemini-embedding-2、gemini-embedding-2-preview 或 gemini-embedding-001。留空 Base URL 即使用官方接口，或填入你自托管的兼容 Base URL。"
+      },
+      "remote": {
+        "urlLabel": "向量端点 / Base URL",
+        "modelLabel": "模型名称",
+        "formatLabel": "请求格式",
+        "formats": {
+          "auto": "自动检测",
+          "gemini": "Gemini API (:embedContent)",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "OpenAI 兼容 (/v1/embeddings)",
+          "custom": "自定义多模态 JSON"
+        },
+        "helper": "直接指向你的向量服务器（例如自托管 Gemini Embedding 2 代理、运行 embeddinggemma 的 Ollama 或 OpenAI 兼容接口）。远程服务器需要开启 CORS。",
+        "testButton": "测试端点",
+        "testing": "测试中…",
+        "testFailed": "无法连接到向量端点。"
+      },
+      "tuning": {
+        "title": "排序与信号权重",
+        "resetDefaults": "恢复默认",
+        "autoIndex": "在智能推荐模式下自动后台生成图像向量",
+        "exploration": "探索与发现比例",
+        "likeWeight": "点赞权重",
+        "saveWeight": "收藏权重",
+        "dwellWeight": "停留时长权重",
+        "videoWeight": "视频观看权重"
+      },
+      "stats": {
+        "embedded": "已向量化",
+        "likes": "点赞",
+        "saves": "收藏",
+        "dwelled": "停留信号"
+      },
+      "actions": {
+        "embedLibrary": "立即索引全部图库",
+        "clearEmbeddings": "清除缓存向量",
+        "clearEmbeddingsDone": "已清除当前引擎的缓存向量。",
+        "resetTaste": "重置偏好画像",
+        "resetTasteDone": "已重置学习到的偏好画像。"
+      }
+    }
   }
 }

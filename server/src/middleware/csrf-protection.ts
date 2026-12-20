@@ -104,13 +104,20 @@ export function isAllowedLocalOrigin(origin: string, requestHost?: string, forwa
   const hostname = normalizeHostname(parsedOrigin.hostname);
   const port = normalizePort(parsedOrigin.protocol, parsedOrigin.port);
 
+  const parsedRequestHost = requestHost
+    ? parseAuthority(requestHost, normalizeForwardedProto(forwardedProto) ?? parsedOrigin.protocol)
+    : null;
+
   if (appConfig.nodeEnv === 'production') {
-    const parsedRequestHost = requestHost ? parseAuthority(requestHost, normalizeForwardedProto(forwardedProto) ?? parsedOrigin.protocol) : null;
     if (!parsedRequestHost) {
       return false;
     }
 
     return hostname === parsedRequestHost.hostname && port === parsedRequestHost.port;
+  }
+
+  if (parsedRequestHost && hostname === parsedRequestHost.hostname && port === parsedRequestHost.port) {
+    return true;
   }
 
   if (!LOOPBACK_HOSTS.has(hostname)) {

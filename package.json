@@ -3,14 +3,9 @@
   "private": true,
   "version": "1.4.2",
   "license": "AGPL-3.0-only",
-  "packageManager": "pnpm@10.28.0",
-  "workspaces": [
-    "server",
-    "client",
-    "docs"
-  ],
+  "workspaces": ["server", "client", "docs"],
   "scripts": {
-    "dev": "concurrently -k \"node scripts/run-workspace-script.mjs server dev\" \"node scripts/run-workspace-script.mjs client dev\" \"node scripts/run-workspace-script.mjs docs dev\"",
+    "dev": "(test -f client/dist/index.html || node scripts/run-workspace-script.mjs client build:bundle) && node scripts/run-workspace-script.mjs server dev",
     "dev:server": "node scripts/run-workspace-script.mjs server dev",
     "dev:client": "node scripts/run-workspace-script.mjs client dev",
     "dev:docs": "node scripts/run-workspace-script.mjs docs dev",
@@ -29,5 +24,9 @@
   "devDependencies": {
     "concurrently": "^9.1.2",
     "cross-env": "^10.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@huggingface/transformers": "^4.3.2"
   }
 }

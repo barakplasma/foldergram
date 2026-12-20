@@ -130,7 +130,7 @@
     </section>
 
     <nav
-      class="sticky top-3 z-20 grid w-full grid-cols-6 gap-1.5 rounded-[1.2rem] border border-border bg-[color-mix(in_srgb,var(--bg)_90%,var(--surface)_10%)] p-1.5 shadow-[0_12px_34px_rgba(15,20,25,0.08)] backdrop-blur-[18px] md:hidden"
+      class="sticky top-3 z-20 grid w-full grid-cols-7 gap-1.5 rounded-[1.2rem] border border-border bg-[color-mix(in_srgb,var(--bg)_90%,var(--surface)_10%)] p-1.5 shadow-[0_12px_34px_rgba(15,20,25,0.08)] backdrop-blur-[18px] md:hidden"
       :aria-label="t('settings.sections.navigation')"
     >
       <RouterLink
@@ -150,6 +150,15 @@
         :aria-label="t('settings.sections.general.label')"
       >
         <span class="h-[1.55rem] w-[1.55rem]" :class="currentCategory === 'general' ? 'i-fluent-settings-20-filled' : 'i-fluent-settings-20-regular'" aria-hidden="true"></span>
+      </RouterLink>
+      <RouterLink
+        :to="categoryLocation('embeddings')"
+        :aria-current-value="currentCategory === 'embeddings' ? 'location' : 'false'"
+        class="flex min-h-[3.15rem] items-center justify-center rounded-[0.95rem] border-0 bg-transparent p-0 text-muted no-underline transition-colors duration-150"
+        :class="currentCategory === 'embeddings' ? 'bg-surface-alt text-text' : 'hover:bg-surface-hover hover:text-text'"
+        :aria-label="t('settings.sections.embeddings.shortLabel')"
+      >
+        <span class="h-[1.55rem] w-[1.55rem]" :class="currentCategory === 'embeddings' ? 'i-fluent-sparkle-20-filled' : 'i-fluent-sparkle-20-regular'" aria-hidden="true"></span>
       </RouterLink>
       <RouterLink
         :to="categoryLocation('sources')"
@@ -220,6 +229,18 @@
           </span>
         </RouterLink>
         <RouterLink
+          :to="categoryLocation('embeddings')"
+          :aria-current-value="currentCategory === 'embeddings' ? 'location' : 'false'"
+          class="flex items-start gap-3 rounded-[0.85rem] border-0 px-4 py-[0.85rem] text-left text-[1rem] no-underline transition-colors duration-150"
+          :class="currentCategory === 'embeddings' ? 'bg-surface-alt font-bold text-text' : 'bg-transparent text-muted hover:bg-surface-hover hover:text-text'"
+        >
+          <span class="mt-[0.1rem] h-[1.25rem] w-[1.25rem] shrink-0" :class="currentCategory === 'embeddings' ? 'i-fluent-sparkle-20-filled' : 'i-fluent-sparkle-20-regular'" aria-hidden="true"></span>
+          <span class="flex min-w-0 flex-col gap-[0.1rem]">
+            <span class="truncate">{{ t('settings.sections.embeddings.label') }}</span>
+            <span class="text-[0.75rem] font-normal text-muted">{{ t('settings.sections.embeddings.description') }}</span>
+          </span>
+        </RouterLink>
+        <RouterLink
           :to="categoryLocation('sources')"
           :aria-current-value="currentCategory === 'sources' ? 'location' : 'false'"
           class="flex items-start gap-3 rounded-[0.85rem] border-0 px-4 py-[0.85rem] text-left text-[1rem] no-underline transition-colors duration-150"
@@ -272,6 +293,7 @@
       <!-- Content Area -->
       <div class="flex-1 w-full min-w-0 flex flex-col gap-[1.15rem]">
         
+        <AlgorithmSettings v-if="currentCategory === 'embeddings'" />
         <SourceSettings v-if="currentCategory === 'sources'" @manage-local-exclusions="openExcludedFolders" />
         <!-- CATEGORY: ACCESS -->
         <template v-if="currentCategory === 'access'">
@@ -1493,6 +1515,7 @@ import { useRoute, useRouter } from 'vue-router';
 import SourceSettings from '../components/SourceSettings.vue';
 import VideoPreviewReclamation from '../components/VideoPreviewReclamation.vue';
 import { useReelsStore } from '../stores/reels';
+import AlgorithmSettings from '../components/AlgorithmSettings.vue';
 import AppearanceSettings from '../components/AppearanceSettings.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import {
@@ -1536,13 +1559,18 @@ const placesStore = usePlacesStore();
 const viewerStore = useViewerStore();
 const route = useRoute();
 const router = useRouter();
-const settingsCategories = ['library', 'general', 'sources', 'places', 'access', 'status'] as const;
+const settingsCategories = ['library', 'general', 'embeddings', 'sources', 'places', 'access', 'status'] as const;
 type SettingsCategory = (typeof settingsCategories)[number];
-const currentCategory = computed(() =>
-  settingsCategories.find(category => route.hash === `#${category}`) ??
-  settingsCategories.find(category => route.query.section === category) ??
-  'library'
-);
+const currentCategory = computed<SettingsCategory>(() => {
+  if (route.hash === '#algorithm' || route.query.section === 'algorithm') {
+    return 'embeddings';
+  }
+  return (
+    settingsCategories.find(category => route.hash === `#${category}`) ??
+    settingsCategories.find(category => route.query.section === category) ??
+    'library'
+  );
+});
 function categoryLocation(category: SettingsCategory) {
   const { section: _section, ...query } = route.query;
   return { name: 'settings', query, hash: `#${category}` };
@@ -1893,6 +1921,11 @@ const homeFeedDefaultOptions = computed<Array<{ id: FeedMode; label: string; des
     id: 'rediscover',
     label: t('settings.general.homeFeed.options.rediscover.label'),
     description: t('settings.general.homeFeed.options.rediscover.description')
+  },
+  {
+    id: 'algorithm',
+    label: t('settings.general.homeFeed.options.algorithm.label'),
+    description: t('settings.general.homeFeed.options.algorithm.description')
   }
 ]);
 const reelsFeedDefaultOptions = computed<Array<{ id: ReelsFeedMode; label: string; description: string }>>(() => [

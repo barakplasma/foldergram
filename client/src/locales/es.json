@@ -274,6 +274,11 @@
         "label": "Ajustes generales",
         "description": "Modo de stories, carpetas excluidas y valores del feed"
       },
+      "embeddings": {
+        "label": "Embeddings e IA",
+        "shortLabel": "Embeddings e IA",
+        "description": "Modelos de embeddings, aceleración WebNN, endpoints remotos y ranking"
+      },
       "sources": {
         "label": "Fuentes",
         "description": "Configura y administra las carpetas locales y la integración con Immich."
@@ -392,6 +397,10 @@
           "rediscover": {
             "label": "Redescubrir",
             "description": "Recupera selecciones más antiguas."
+          },
+          "algorithm": {
+            "label": "Algoritmo",
+            "description": "Feed personalizado a partir de tus me gusta, guardados y tiempo de visualización."
           }
         }
       },
@@ -1575,5 +1584,135 @@
     "unlockFolderShare": "No se pudo desbloquear esta carpeta compartida.",
     "loadSharedPost": "No se pudo cargar esta publicación compartida.",
     "loadPost": "No se pudo cargar la publicación"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "{count} vectorizados",
+      "refresh": "Actualizar",
+      "pause": "Pausar",
+      "indexLibrary": "Indexar biblioteca",
+      "openSettings": "Ajustes de IA del algoritmo",
+      "loadingModel": "Descargando modelo de IA en el navegador…",
+      "indexingProgress": "Generando embeddings ({done} / {total})…",
+      "coldStartHint": "Da me gusta, guarda o dedica tiempo a ver fotos y vídeos para entrenar tu feed privado de recomendaciones.",
+      "signalSummary": "Aprendiendo de {likes} me gusta · {saves} guardados · {dwelled} publicaciones vistas"
+    },
+    "settings": {
+      "eyebrow": "Recomendaciones",
+      "title": "Algoritmo de recomendación IA",
+      "description": "Aprende de tus me gusta, guardados, tiempo de permanencia y reproducciones de vídeo para ordenar el feed Algoritmo usando embeddings de imagen.",
+      "provider": {
+        "title": "Motor de embeddings",
+        "options": {
+          "local": {
+            "label": "IA local en el navegador",
+            "description": "Se ejecuta de forma privada en tu navegador con WebNN, WebGPU o WASM y caché IndexedDB."
+          },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "Inicia sesión con tu cuenta de OpenRouter mediante OAuth PKCE para usar modelos de embeddings en la nube."
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "Embeddings multimodales de imagen y descripción mediante el proxy del servidor."
+          },
+          "remote": {
+            "label": "Endpoint remoto personalizado",
+            "description": "Conéctate a Ollama, una API compatible con OpenAI o tu propio servidor de embeddings."
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "Modelo de embeddings del navegador (ONNX Runtime)",
+        "customModelLabel": "ID de modelo ONNX personalizado de Hugging Face",
+        "executionProviderLabel": "Acelerador de hardware (ONNX Runtime EP)",
+        "executionProviders": {
+          "auto": "Automático (WebNN NPU/GPU → WebGPU → WASM)",
+          "webnnNpu": "WebNN · NPU",
+          "webnnGpu": "WebNN · GPU",
+          "webnnCpu": "WebNN · CPU",
+          "webgpu": "WebGPU",
+          "wasm": "WebAssembly (CPU)"
+        },
+        "powerPreferenceLabel": "Preferencia de energía WebNN",
+        "powerPreferences": {
+          "default": "Predeterminado",
+          "highPerformance": "Alto rendimiento",
+          "lowPower": "Bajo consumo"
+        },
+        "detectedHardware": "Motores detectados en el navegador: {backends}",
+        "recommendedForDevice": "Recomendado para este dispositivo ({resources}): {model}",
+        "useRecommended": "Usar recomendado",
+        "preloadModel": "Descargar / precargar modelo",
+        "loadingModel": "Descargando modelo…",
+        "modelReady": "Listo ({device})",
+        "preloadDone": "Modelo local descargado y guardado en la caché del navegador."
+      },
+      "openrouter": {
+        "title": "Cuenta de OpenRouter",
+        "connected": "Conectado",
+        "disconnected": "Sin iniciar sesión",
+        "keyLabel": "Clave: {label}",
+        "helper": "Inicia sesión en OpenRouter con OAuth PKCE. Tu clave de API de OpenRouter se intercambia y almacena solo en el servidor mediante una sesión HttpOnly, sin copiar claves manualmente.",
+        "signInButton": "Iniciar sesión con OpenRouter",
+        "connecting": "Esperando a OpenRouter…",
+        "reconnectButton": "Volver a conectar",
+        "disconnectButton": "Desconectar",
+        "connectedDone": "Conectado a OpenRouter.",
+        "disconnectedDone": "Desconectado de OpenRouter.",
+        "modelLabel": "Modelo de embeddings de OpenRouter",
+        "popupBlocked": "Se bloqueó la ventana emergente. Permite las ventanas emergentes para este sitio e inténtalo de nuevo.",
+        "authUrlFailed": "No se pudo iniciar el acceso con OpenRouter.",
+        "authFailed": "Error al iniciar sesión con OpenRouter.",
+        "disconnectFailed": "No se pudo desconectar OpenRouter."
+      },
+      "gemini": {
+        "configured": "Servidor listo",
+        "selfHostedReady": "URL base propia",
+        "notConfigured": "Configura una URL base propia o GEMINI_API_KEY",
+        "modelLabel": "Modelo de embeddings de Gemini",
+        "baseUrlLabel": "URL base propia personalizada (Opcional)",
+        "helper": "Admite gemini-embedding-2, gemini-embedding-2-preview o gemini-embedding-001. Deja la URL base vacía para la API de Google o introduce tu propia URL base autohospedada."
+      },
+      "remote": {
+        "urlLabel": "URL del endpoint / base de embeddings",
+        "modelLabel": "Nombre del modelo",
+        "formatLabel": "Formato de solicitud",
+        "formats": {
+          "auto": "Detección automática",
+          "gemini": "API de Gemini (:embedContent)",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "Compatible con OpenAI (/v1/embeddings)",
+          "custom": "JSON multimodal personalizado"
+        },
+        "helper": "Apunta directamente a tu servidor de embeddings (por ejemplo un proxy de Gemini Embedding 2, Ollama con embeddinggemma o una API compatible con OpenAI). El servidor remoto debe permitir CORS.",
+        "testButton": "Probar endpoint",
+        "testing": "Probando…",
+        "testFailed": "No se pudo conectar al endpoint de embeddings."
+      },
+      "tuning": {
+        "title": "Clasificación y pesos de señales",
+        "resetDefaults": "Restablecer valores",
+        "autoIndex": "Vectorizar publicaciones automáticamente en segundo plano en el modo Algoritmo",
+        "exploration": "Descubrimiento y exploración",
+        "likeWeight": "Peso de me gusta",
+        "saveWeight": "Peso de guardados",
+        "dwellWeight": "Peso del tiempo de permanencia",
+        "videoWeight": "Peso de visualización de vídeo"
+      },
+      "stats": {
+        "embedded": "Vectorizados",
+        "likes": "Me gusta",
+        "saves": "Guardados",
+        "dwelled": "Señales de permanencia"
+      },
+      "actions": {
+        "embedLibrary": "Vectorizar biblioteca ahora",
+        "clearEmbeddings": "Borrar caché de embeddings",
+        "clearEmbeddingsDone": "Se borró la caché de embeddings de este proveedor.",
+        "resetTaste": "Restablecer perfil de gustos",
+        "resetTasteDone": "Se restableció el perfil de gustos aprendido."
+      }
+    }
   }
 }

@@ -87,7 +87,7 @@ async function bootstrap(): Promise<void> {
     process.exitCode = 1;
   });
 
-  server.listen(appConfig.port, () => {
+  server.listen(appConfig.port, "0.0.0.0", () => {
     logServerReady();
     void hlsCache.recover().catch(() => log.info("HLS cache startup failed. Check its storage configuration."));
     void startSources().catch(() => log.info("Immich source startup failed; local content remains available. Check source configuration."));

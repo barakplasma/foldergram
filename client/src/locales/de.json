@@ -274,6 +274,11 @@
         "label": "Allgemeine Einstellungen",
         "description": "Stories-Modus, ausgeschlossene Ordner und Feed-Standards"
       },
+      "embeddings": {
+        "label": "Embeddings & KI",
+        "shortLabel": "Embeddings und KI",
+        "description": "Embedding-Modelle, WebNN-Beschleunigung, Remote-Endpunkte und Ranking"
+      },
       "sources": {
         "label": "Quellen",
         "description": "Lokale Ordner und die Immich-Integration einrichten und verwalten."
@@ -392,6 +397,10 @@
           "rediscover": {
             "label": "Wiederentdecken",
             "description": "Holt ältere Beiträge zurück."
+          },
+          "algorithm": {
+            "label": "Algorithmus",
+            "description": "Personalisierter Feed aus deinen Likes, Speicherungen und deiner Betrachtungszeit."
           }
         }
       },
@@ -1575,5 +1584,135 @@
     "unlockFolderShare": "Diese Ordnerfreigabe konnte nicht entsperrt werden.",
     "loadSharedPost": "Dieser geteilte Beitrag konnte nicht geladen werden.",
     "loadPost": "Beitrag konnte nicht geladen werden"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "{count} eingebettet",
+      "refresh": "Aktualisieren",
+      "pause": "Pausieren",
+      "indexLibrary": "Mediathek indizieren",
+      "openSettings": "Algorithmus-KI-Einstellungen",
+      "loadingModel": "Browser-KI-Modell wird geladen…",
+      "indexingProgress": "Fotos werden eingebettet ({done} / {total})…",
+      "coldStartHint": "Like, speichere oder betrachte Fotos und Videos länger, um deinen privaten Empfehlungs-Feed zu trainieren.",
+      "signalSummary": "Lernt aus {likes} Likes · {saves} Speicherungen · {dwelled} betrachteten Beiträgen"
+    },
+    "settings": {
+      "eyebrow": "Empfehlungen",
+      "title": "KI-Empfehlungsalgorithmus",
+      "description": "Lernt aus deinen Likes, Speicherungen, Verweilzeiten und Videoaufrufen, um den Algorithmus-Feed mithilfe von Bild-Embeddings zu sortieren.",
+      "provider": {
+        "title": "Embedding-Engine",
+        "options": {
+          "local": {
+            "label": "Lokale Browser-KI",
+            "description": "Läuft privat im Browser mit WebNN, WebGPU oder WASM und IndexedDB-Cache."
+          },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "Mit deinem OpenRouter-Konto per OAuth PKCE anmelden, um Cloud-Embedding-Modelle zu nutzen."
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "Multimodale Bild- und Text-Embeddings über den Server-Proxy."
+          },
+          "remote": {
+            "label": "Eigener Remote-Endpunkt",
+            "description": "Verbinde dich mit Ollama, einer OpenAI-kompatiblen oder deiner eigenen Embedding-API."
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "Browser-Embedding-Modell (ONNX Runtime)",
+        "customModelLabel": "Eigene Hugging-Face-ONNX-Modell-ID",
+        "executionProviderLabel": "Hardware-Beschleuniger (ONNX Runtime EP)",
+        "executionProviders": {
+          "auto": "Auto (WebNN NPU/GPU → WebGPU → WASM)",
+          "webnnNpu": "WebNN · NPU",
+          "webnnGpu": "WebNN · GPU",
+          "webnnCpu": "WebNN · CPU",
+          "webgpu": "WebGPU",
+          "wasm": "WebAssembly (CPU)"
+        },
+        "powerPreferenceLabel": "WebNN-Energieprofil",
+        "powerPreferences": {
+          "default": "Standard",
+          "highPerformance": "Hohe Leistung",
+          "lowPower": "Energiesparen"
+        },
+        "detectedHardware": "Erkannte Browser-Backends: {backends}",
+        "recommendedForDevice": "Empfohlen für dieses Gerät ({resources}): {model}",
+        "useRecommended": "Empfehlung übernehmen",
+        "preloadModel": "Modell vorab laden",
+        "loadingModel": "Modell wird geladen…",
+        "modelReady": "Bereit ({device})",
+        "preloadDone": "Lokales Modell wurde heruntergeladen und im Browser zwischengespeichert."
+      },
+      "openrouter": {
+        "title": "OpenRouter-Konto",
+        "connected": "Verbunden",
+        "disconnected": "Nicht angemeldet",
+        "keyLabel": "Schlüssel: {label}",
+        "helper": "Melde dich per OAuth PKCE bei OpenRouter an. Dein OpenRouter-API-Schlüssel wird nur serverseitig in einer HttpOnly-Sitzung gespeichert – kein manuelles Kopieren nötig.",
+        "signInButton": "Mit OpenRouter anmelden",
+        "connecting": "Warte auf OpenRouter…",
+        "reconnectButton": "Neu verbinden",
+        "disconnectButton": "Trennen",
+        "connectedDone": "Mit OpenRouter verbunden.",
+        "disconnectedDone": "Von OpenRouter getrennt.",
+        "modelLabel": "OpenRouter-Embedding-Modell",
+        "popupBlocked": "Das Popup wurde blockiert. Bitte erlaube Popups für diese Seite und versuche es erneut.",
+        "authUrlFailed": "OpenRouter-Anmeldung konnte nicht gestartet werden.",
+        "authFailed": "OpenRouter-Anmeldung fehlgeschlagen.",
+        "disconnectFailed": "OpenRouter konnte nicht getrennt werden."
+      },
+      "gemini": {
+        "configured": "Server bereit",
+        "selfHostedReady": "Eigene Basis-URL",
+        "notConfigured": "Basis-URL oder GEMINI_API_KEY setzen",
+        "modelLabel": "Gemini-Embedding-Modell",
+        "baseUrlLabel": "Eigene selbstgehostete Basis-URL (Optional)",
+        "helper": "Unterstützt gemini-embedding-2, gemini-embedding-2-preview oder gemini-embedding-001. Lass die Basis-URL für Googles gehostete API leer oder gib deine eigene selbstgehostete Basis-URL ein."
+      },
+      "remote": {
+        "urlLabel": "Embedding-Endpunkt / Basis-URL",
+        "modelLabel": "Modellname",
+        "formatLabel": "Anfrageformat",
+        "formats": {
+          "auto": "Automatisch erkennen",
+          "gemini": "Gemini-API (:embedContent)",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "OpenAI-kompatibel (/v1/embeddings)",
+          "custom": "Benutzerdefiniertes Multimodales JSON"
+        },
+        "helper": "Verweist direkt auf deinen Embedding-Server (z. B. einen selbstgehosteten Gemini-Embedding-2-Proxy, Ollama mit embeddinggemma oder eine OpenAI-kompatible API). CORS muss aktiviert sein.",
+        "testButton": "Endpunkt testen",
+        "testing": "Teste…",
+        "testFailed": "Embedding-Endpunkt ist nicht erreichbar."
+      },
+      "tuning": {
+        "title": "Ranking- & Signalgewichtung",
+        "resetDefaults": "Standardwerte zurücksetzen",
+        "autoIndex": "Beiträge im Algorithmus-Modus automatisch im Hintergrund einbetten",
+        "exploration": "Entdeckung & Abwechslung",
+        "likeWeight": "Gewichtung für Likes",
+        "saveWeight": "Gewichtung für Speicherungen",
+        "dwellWeight": "Gewichtung für Verweilzeit",
+        "videoWeight": "Gewichtung für Videowiedergabe"
+      },
+      "stats": {
+        "embedded": "Eingebettet",
+        "likes": "Likes",
+        "saves": "Gespeichert",
+        "dwelled": "Verweilsignale"
+      },
+      "actions": {
+        "embedLibrary": "Mediathek jetzt einbetten",
+        "clearEmbeddings": "Embedding-Cache leeren",
+        "clearEmbeddingsDone": "Zwischengespeicherte Embeddings für diesen Anbieter geleert.",
+        "resetTaste": "Geschmacksprofil zurücksetzen",
+        "resetTasteDone": "Gelerntes Geschmacksprofil wurde zurückgesetzt."
+      }
+    }
   }
 }

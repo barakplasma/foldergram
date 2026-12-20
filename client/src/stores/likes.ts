@@ -4,6 +4,7 @@ import { fetchLikes, likeImage, unlikeImage } from '../api/gallery';
 import { i18n } from '../locales';
 import type { FeedItem, LikesMode } from '../types/api';
 import { updateCaptionInItems } from '../utils/caption';
+import { useAlgorithmStore } from './algorithm';
 import { useAuthStore } from './auth';
 
 interface LikesState {
@@ -154,6 +155,9 @@ export const useLikesStore = defineStore('likes', {
       this.mode = mode;
       this.items = items;
       this.likedIds = items.map((item) => item.id);
+      if (items.length > 0) {
+        useAlgorithmStore().syncLikedItems(items);
+      }
     },
 
     resetForRebuild() {
@@ -260,6 +264,8 @@ export const useLikesStore = defineStore('likes', {
         } else {
           await likeImage(item.id);
         }
+
+        useAlgorithmStore().recordLike(item, !wasLiked);
       } catch (error) {
         if (wasLiked) {
           this.likedIds = [item.id, ...this.likedIds.filter((id) => id !== item.id)];

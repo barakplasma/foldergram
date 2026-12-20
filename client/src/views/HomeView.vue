@@ -431,6 +431,11 @@ const feedModes = computed<Array<{ id: FeedMode; label: string; description: str
     id: 'random',
     label: t('settings.general.homeFeed.options.random.label'),
     description: t('settings.general.homeFeed.options.random.description')
+  },
+  {
+    id: 'algorithm',
+    label: t('settings.general.homeFeed.options.algorithm.label'),
+    description: t('settings.general.homeFeed.options.algorithm.description')
   }
 ]);
 const showInitialScanState = computed(

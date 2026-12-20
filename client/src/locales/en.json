@@ -274,6 +274,11 @@
         "label": "General Settings",
         "description": "Stories mode, excluded folders, and feed defaults"
       },
+      "embeddings": {
+        "label": "Embeddings & AI",
+        "shortLabel": "Embeddings and AI",
+        "description": "Embedding models, WebNN acceleration, remote endpoints, and ranking"
+      },
       "sources": {
         "label": "Sources",
         "description": "Set up and manage local folders & Immich Integration."
@@ -392,6 +397,10 @@
           "rediscover": {
             "label": "Rediscover",
             "description": "Bring older picks back."
+          },
+          "algorithm": {
+            "label": "Algorithm",
+            "description": "Personalized feed learned from your likes, saves, and watch time."
           }
         }
       },
@@ -1575,5 +1584,135 @@
     "unlockFolderShare": "Unable to unlock this folder share.",
     "loadSharedPost": "Unable to load this shared post.",
     "loadPost": "Unable to load post"
+  },
+  "algorithm": {
+    "bar": {
+      "embeddedCount": "{count} embedded",
+      "refresh": "Refresh",
+      "pause": "Pause",
+      "indexLibrary": "Index library",
+      "openSettings": "Algorithm AI settings",
+      "loadingModel": "Downloading browser AI model…",
+      "indexingProgress": "Embedding photos ({done} / {total})…",
+      "coldStartHint": "Like, save, or spend time viewing photos and videos to train your private recommendation feed.",
+      "signalSummary": "Learning from {likes} likes · {saves} saves · {dwelled} viewed posts"
+    },
+    "settings": {
+      "eyebrow": "Recommendations",
+      "title": "AI Recommendation Algorithm",
+      "description": "Learns from your likes, saves, dwell time, and video watches to rank your Algorithm feed using image embeddings.",
+      "provider": {
+        "title": "Embedding Engine",
+        "options": {
+          "local": {
+            "label": "In-Browser Local AI",
+            "description": "Runs privately inside your browser with WebNN, WebGPU, or WASM and IndexedDB caching."
+          },
+          "openrouter": {
+            "label": "OpenRouter",
+            "description": "Sign in with your OpenRouter account via OAuth PKCE to use cloud embedding models."
+          },
+          "gemini": {
+            "label": "Gemini Embedding 2",
+            "description": "Multimodal image and caption embeddings via the server proxy."
+          },
+          "remote": {
+            "label": "Custom Remote Endpoint",
+            "description": "Connect to Ollama, OpenAI-compatible, or your own self-hosted embedding API."
+          }
+        }
+      },
+      "local": {
+        "modelLabel": "Browser Embedding Model (ONNX Runtime)",
+        "customModelLabel": "Custom Hugging Face ONNX Model ID",
+        "executionProviderLabel": "Hardware Accelerator (ONNX Runtime EP)",
+        "executionProviders": {
+          "auto": "Auto (WebNN NPU/GPU → WebGPU → WASM)",
+          "webnnNpu": "WebNN · NPU",
+          "webnnGpu": "WebNN · GPU",
+          "webnnCpu": "WebNN · CPU",
+          "webgpu": "WebGPU",
+          "wasm": "WebAssembly (CPU)"
+        },
+        "powerPreferenceLabel": "WebNN Power Preference",
+        "powerPreferences": {
+          "default": "Default",
+          "highPerformance": "High Performance",
+          "lowPower": "Low Power"
+        },
+        "detectedHardware": "Detected browser backends: {backends}",
+        "recommendedForDevice": "Recommended for this device ({resources}): {model}",
+        "useRecommended": "Use recommended",
+        "preloadModel": "Download / preload model",
+        "loadingModel": "Downloading model…",
+        "modelReady": "Ready ({device})",
+        "preloadDone": "Local model downloaded and cached in your browser."
+      },
+      "openrouter": {
+        "title": "OpenRouter Account",
+        "connected": "Connected",
+        "disconnected": "Not signed in",
+        "keyLabel": "Key: {label}",
+        "helper": "Sign in with OpenRouter using OAuth PKCE. Your OpenRouter API key is exchanged and stored only on the server inside an HttpOnly session—no manual API key copy-pasting needed.",
+        "signInButton": "Sign in with OpenRouter",
+        "connecting": "Waiting for OpenRouter…",
+        "reconnectButton": "Reconnect account",
+        "disconnectButton": "Disconnect",
+        "connectedDone": "Connected to OpenRouter.",
+        "disconnectedDone": "Disconnected from OpenRouter.",
+        "modelLabel": "OpenRouter Embedding Model",
+        "popupBlocked": "Popup was blocked. Please allow popups for this site and try signing in again.",
+        "authUrlFailed": "Unable to start OpenRouter sign-in.",
+        "authFailed": "OpenRouter sign-in failed.",
+        "disconnectFailed": "Unable to disconnect OpenRouter."
+      },
+      "gemini": {
+        "configured": "Server ready",
+        "selfHostedReady": "Self-hosted base URL",
+        "notConfigured": "Set a self-hosted base URL or GEMINI_API_KEY",
+        "modelLabel": "Gemini Embedding Model",
+        "baseUrlLabel": "Custom Self-Hosted Base URL (Optional)",
+        "helper": "Supports gemini-embedding-2, gemini-embedding-2-preview, or gemini-embedding-001. Leave Base URL blank for Google's hosted API, or enter your own self-hosted Gemini-compatible base URL."
+      },
+      "remote": {
+        "urlLabel": "Embedding Endpoint / Base URL",
+        "modelLabel": "Model Name",
+        "formatLabel": "Request Format",
+        "formats": {
+          "auto": "Auto-detect",
+          "gemini": "Gemini API (:embedContent)",
+          "ollama": "Ollama (/api/embed)",
+          "openai": "OpenAI-compatible (/v1/embeddings)",
+          "custom": "Custom Multimodal JSON"
+        },
+        "helper": "Points directly to your embedding server (for example a self-hosted Gemini Embedding 2 proxy, Ollama with embeddinggemma, or an OpenAI-compatible API). CORS must be enabled on the remote server.",
+        "testButton": "Test endpoint",
+        "testing": "Testing…",
+        "testFailed": "Unable to reach embedding endpoint."
+      },
+      "tuning": {
+        "title": "Ranking & Signal Weights",
+        "resetDefaults": "Reset defaults",
+        "autoIndex": "Automatically embed posts in the background when browsing Algorithm mode",
+        "exploration": "Discovery & exploration",
+        "likeWeight": "Likes weight",
+        "saveWeight": "Saves weight",
+        "dwellWeight": "Dwell time weight",
+        "videoWeight": "Video watch weight"
+      },
+      "stats": {
+        "embedded": "Embedded",
+        "likes": "Likes",
+        "saves": "Saves",
+        "dwelled": "Dwell signals"
+      },
+      "actions": {
+        "embedLibrary": "Embed library now",
+        "clearEmbeddings": "Clear cached embeddings",
+        "clearEmbeddingsDone": "Cached embeddings cleared for this provider.",
+        "resetTaste": "Reset taste profile",
+        "resetTasteDone": "Learned taste profile reset."
+      }
+    }
   }
 }
