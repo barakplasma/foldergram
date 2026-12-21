@@ -88,7 +88,7 @@ describe.sequential('derivative mode env config', () => {
     expect(appConfig.galleryExcludedFolders).toEqual(['@eaDir', 'thumbnails', 'Archive/cache']);
   });
 
-  it('rejects invalid enum values for derivative-related env vars', async () => {
+  it('falls back to defaults for invalid enum values for derivative-related env vars', async () => {
     await stubBaseEnv();
     vi.stubEnv('IMAGE_DETAIL_SOURCE', 'fullres');
     vi.stubEnv('DERIVATIVE_MODE', 'background');
@@ -98,7 +98,10 @@ describe.sequential('derivative mode env config', () => {
       }
     }));
 
-    await expect(import('../src/config/env.js')).rejects.toThrow();
+    const { appConfig } = await import('../src/config/env.js') as EnvModule;
+
+    expect(appConfig.imageDetailSource).toBe('preview');
+    expect(appConfig.derivativeMode).toBe('eager');
   });
 
   it('rejects invalid excluded folder env rules', async () => {

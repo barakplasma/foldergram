@@ -3,7 +3,11 @@
   "private": true,
   "version": "1.4.2",
   "license": "AGPL-3.0-only",
-  "workspaces": ["server", "client", "docs"],
+  "workspaces": [
+    "server",
+    "client",
+    "docs"
+  ],
   "scripts": {
     "dev": "(test -f client/dist/index.html || node scripts/run-workspace-script.mjs client build:bundle) && node scripts/run-workspace-script.mjs server dev",
     "dev:server": "node scripts/run-workspace-script.mjs server dev",
@@ -30,7 +34,12 @@
     "@huggingface/transformers": "^4.3.2"
   },
   "trustedDependencies": [
+    "esbuild",
     "onnxruntime-node",
-    "protobufjs"
-  ]
+    "protobufjs",
+    "sharp"
+  ],
+  "overrides": {
+    "range-parser": "1.2.1"
+  }
 }
