@@ -69,6 +69,10 @@
       },
     },
   },
+  "trustedDependencies": [
+    "onnxruntime-node",
+    "protobufjs",
+  ],
   "packages": {
     "@algolia/abtesting": ["@algolia/abtesting@1.34.0", "", { "dependencies": { "@algolia/client-common": "5.68.0", "@algolia/requester-browser-xhr": "5.68.0", "@algolia/requester-fetch": "5.68.0", "@algolia/requester-node-http": "5.68.0" } }, "sha512-WAYJ70l3zp5G/GOcvQIMcCehLrFmMP6v3D2lbf+Ha28ZfWw/c9CwovW8HHiS3dSdEbTVRwNmkB+ZJzqEvAWkNA=="],
 

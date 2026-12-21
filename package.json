@@ -28,5 +28,9 @@
   "dependencies": {
     "@google/genai": "^3.12.0",
     "@huggingface/transformers": "^4.3.2"
-  }
+  },
+  "trustedDependencies": [
+    "onnxruntime-node",
+    "protobufjs"
+  ]
 }
